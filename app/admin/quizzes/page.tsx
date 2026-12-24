@@ -18,14 +18,10 @@ interface Quiz {
 }
 
 export default function QuizzesPage() {
-  const [activeTab, setActiveTab] = useState<'all' | 'active' | 'completed' | 'draft'>('all')
+  const [activeTab, setActiveTab] = useState<'all' | 'active' | 'inactive'>('all')
   const [searchTerm, setSearchTerm] = useState('')
   const [quizzes, setQuizzes] = useState<Quiz[]>([])
   const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    fetchQuizzes()
-  }, [])
 
   const fetchQuizzes = async () => {
     try {
@@ -46,11 +42,17 @@ export default function QuizzesPage() {
     }
   }
 
+  useEffect(() => {
+    fetchQuizzes()
+  }, [])
+
   const filteredQuizzes = quizzes.filter(quiz => {
     const matchesSearch = quiz.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          (quiz.description && quiz.description.toLowerCase().includes(searchTerm.toLowerCase()))
-    // For now, treat all quizzes as 'active' since we don't have status field
-    const matchesFilter = activeTab === 'all' || activeTab === 'active'
+    const matchesFilter =
+      activeTab === 'all' ||
+      (activeTab === 'active' && quiz.is_active) ||
+      (activeTab === 'inactive' && !quiz.is_active)
     return matchesSearch && matchesFilter
   })
 
@@ -124,12 +126,11 @@ export default function QuizzesPage() {
             {[
               { key: 'all', label: 'All' },
               { key: 'active', label: 'Active' },
-              { key: 'completed', label: 'Completed' },
-              { key: 'draft', label: 'Draft' }
+              { key: 'inactive', label: 'Inactive' }
             ].map((tab) => (
               <button
                 key={tab.key}
-                onClick={() => setActiveTab(tab.key as any)}
+                onClick={() => setActiveTab(tab.key as 'all' | 'active' | 'inactive')}
                 className={`px-4 py-2 rounded-lg font-medium transition-colors ${
                   activeTab === tab.key ? 'bg-primary-600 text-white' : 'bg-gray-200 text-gray-700'
                 }`}

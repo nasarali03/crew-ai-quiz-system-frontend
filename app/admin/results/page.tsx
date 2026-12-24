@@ -21,10 +21,6 @@ export default function ResultsPage() {
   const [sortBy, setSortBy] = useState<'score' | 'name' | 'date'>('score')
   const [searchTerm, setSearchTerm] = useState('')
 
-  useEffect(() => {
-    fetchResults()
-  }, [])
-
   const fetchResults = async () => {
     try {
       setLoading(true)
@@ -45,6 +41,10 @@ export default function ResultsPage() {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    fetchResults()
+  }, [])
 
   // Get unique quizzes from results
   const quizzes = ['all', ...new Set(results.map(r => r.quiz_title))]

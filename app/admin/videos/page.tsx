@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import toast from 'react-hot-toast'
 import { 
   VideoCameraIcon, 
   PlayIcon,
@@ -8,8 +9,35 @@ import {
   ChartBarIcon,
   EyeIcon,
   MagnifyingGlassIcon,
-  FunnelIcon
+  FunnelIcon,
+  XMarkIcon,
+  TrophyIcon
 } from '@heroicons/react/24/outline'
+
+interface VideoTranscript {
+  id: string
+  transcript: string
+  word_count: number
+  duration: number
+  topic_coverage: number
+  evaluation?: Record<string, unknown> | null
+  created_at: string
+}
+
+interface VideoRanking {
+  rank: number
+  student_name: string
+  student_email: string
+  topic_coverage: number
+  video_url: string
+  submitted_at: string
+}
+
+interface VideoRankings {
+  total_submissions: number
+  rankings: VideoRanking[]
+  winners: VideoRanking[]
+}
 
 interface VideoSubmission {
   id: string
@@ -19,22 +47,20 @@ interface VideoSubmission {
   topic: string
   is_processed: boolean
   submitted_at: string
-  transcript?: {
-    topic_coverage: number
-    word_count: number
-    duration: number
-  }
+  transcript?: VideoTranscript
 }
 
 export default function VideosPage() {
   const [submissions, setSubmissions] = useState<VideoSubmission[]>([])
   const [loading, setLoading] = useState(true)
+  const [processing, setProcessing] = useState(false)
+  const [finalizingRanking, setFinalizingRanking] = useState(false)
+  const [rankingLoading, setRankingLoading] = useState(false)
+  const [selectedSubmission, setSelectedSubmission] = useState<VideoSubmission | null>(null)
+  const [rankings, setRankings] = useState<VideoRankings | null>(null)
+  const [rankingOpen, setRankingOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [filter, setFilter] = useState<'all' | 'processed' | 'pending'>('all')
-
-  useEffect(() => {
-    fetchSubmissions()
-  }, [])
 
   const fetchSubmissions = async () => {
     try {
@@ -42,7 +68,36 @@ export default function VideosPage() {
       const response = await fetch('/api/video/submissions')
       if (response.ok) {
         const data = await response.json()
-        setSubmissions(data)
+        const mapped: VideoSubmission[] = Array.isArray(data)
+          ? data.map((submission: any) => ({
+              ...submission,
+              student_name:
+                submission.student_name ?? submission.student?.name ?? 'Unknown Student',
+              student_email:
+                submission.student_email ?? submission.student?.email ?? '',
+            }))
+          : []
+
+        // Load transcripts for processed submissions so coverage is visible in the table
+        const enriched = await Promise.all(
+          mapped.map(async (submission) => {
+            if (!submission.is_processed) return submission
+            try {
+              const transcriptResponse = await fetch(
+                `/api/video/submission/${encodeURIComponent(submission.id)}/transcript`
+              )
+              if (transcriptResponse.ok) {
+                const transcript = await transcriptResponse.json()
+                return { ...submission, transcript }
+              }
+            } catch {
+              // Transcript is optional; leave it undefined if unavailable
+            }
+            return submission
+          })
+        )
+
+        setSubmissions(enriched)
       } else {
         console.error('Failed to fetch video submissions')
         setSubmissions([])
@@ -52,6 +107,81 @@ export default function VideosPage() {
       setSubmissions([])
     } finally {
       setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchSubmissions()
+  }, [])
+
+  const handleProcessVideos = async () => {
+    setProcessing(true)
+    try {
+      const response = await fetch('/api/video/process-videos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) {
+        throw new Error(result?.detail || 'Failed to process videos')
+      }
+      toast.success(result?.message || 'Video processing complete')
+      await fetchSubmissions()
+    } catch (error) {
+      console.error('Error processing videos:', error)
+      toast.error(error instanceof Error ? error.message : 'Failed to process videos')
+    } finally {
+      setProcessing(false)
+    }
+  }
+
+  const fetchRankings = async () => {
+    setRankingLoading(true)
+    try {
+      const response = await fetch('/api/video/rankings')
+      const result = await response.json().catch(() => null)
+      if (!response.ok) {
+        throw new Error(result?.detail || 'Failed to load rankings')
+      }
+      setRankings({
+        total_submissions: result?.total_submissions || 0,
+        rankings: Array.isArray(result?.rankings) ? result.rankings : [],
+        winners: Array.isArray(result?.winners) ? result.winners : [],
+      })
+      setSelectedSubmission(null)
+      setRankingOpen(true)
+    } catch (error) {
+      console.error('Error loading rankings:', error)
+      toast.error(error instanceof Error ? error.message : 'Failed to load rankings')
+    } finally {
+      setRankingLoading(false)
+    }
+  }
+
+  const handleFinalRanking = async () => {
+    setFinalizingRanking(true)
+    try {
+      const response = await fetch('/api/video/final-ranking', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) {
+        throw new Error(result?.detail || 'Failed to run final ranking')
+      }
+      if (result?.success === false) {
+        toast.error(result?.message || 'Final ranking could not be completed')
+      } else {
+        toast.success(result?.message || 'Final ranking completed')
+      }
+      await fetchRankings()
+    } catch (error) {
+      console.error('Error running final ranking:', error)
+      toast.error(error instanceof Error ? error.message : 'Failed to run final ranking')
+    } finally {
+      setFinalizingRanking(false)
     }
   }
 
@@ -91,10 +221,42 @@ export default function VideosPage() {
           <h1 className="text-2xl font-bold text-gray-900">Video Submissions</h1>
           <p className="text-gray-600">Monitor and evaluate student video submissions</p>
         </div>
-        <button className="btn-primary flex items-center">
-          <PlayIcon className="h-5 w-5 mr-2" />
-          Process All Videos
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={fetchRankings}
+            disabled={rankingLoading}
+            className="btn-secondary flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {rankingLoading ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-600 mr-2"></div>
+                Loading...
+              </>
+            ) : (
+              <>
+                <TrophyIcon className="h-5 w-5 mr-2" />
+                View Rankings
+              </>
+            )}
+          </button>
+          <button
+            onClick={handleProcessVideos}
+            disabled={processing}
+            className="btn-primary flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {processing ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                Processing...
+              </>
+            ) : (
+              <>
+                <PlayIcon className="h-5 w-5 mr-2" />
+                Process All Videos
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Stats */}
@@ -261,7 +423,22 @@ export default function VideosPage() {
                     {new Date(submission.submitted_at).toLocaleString()}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <button className="text-primary-600 hover:text-primary-900">
+                    <button
+                      onClick={() => {
+                        if (submission.transcript) {
+                          setRankingOpen(false)
+                          setSelectedSubmission(submission)
+                        } else {
+                          toast.error(
+                            submission.is_processed
+                              ? 'Transcript not available for this submission'
+                              : 'Video has not been processed yet'
+                          )
+                        }
+                      }}
+                      className="text-primary-600 hover:text-primary-900"
+                      title="View transcript"
+                    >
                       <EyeIcon className="h-4 w-4" />
                     </button>
                   </td>
@@ -284,6 +461,174 @@ export default function VideosPage() {
           </div>
         )}
       </div>
+
+      {rankingOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-lg bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+              <div className="flex items-center">
+                <TrophyIcon className="h-6 w-6 text-yellow-500 mr-2" />
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900">Final Video Rankings</h3>
+                  <p className="text-sm text-gray-500">
+                    {rankings?.total_submissions || 0} processed video submissions
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setRankingOpen(false)}
+                className="text-gray-400 hover:text-gray-600"
+                aria-label="Close rankings"
+              >
+                <XMarkIcon className="h-6 w-6" />
+              </button>
+            </div>
+            <div className="space-y-6 p-6">
+              {rankings && rankings.winners.length > 0 && (
+                <div>
+                  <h4 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+                    Winners
+                  </h4>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {rankings.winners.map((winner) => (
+                      <div key={`${winner.rank}-${winner.student_email}`} className="rounded-lg border border-yellow-200 bg-yellow-50 p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-semibold text-yellow-800">#{winner.rank}</span>
+                          <TrophyIcon className="h-5 w-5 text-yellow-600" />
+                        </div>
+                        <p className="mt-2 font-medium text-gray-900">{winner.student_name}</p>
+                        <p className="text-sm text-gray-600">{winner.student_email}</p>
+                        <p className="mt-2 text-sm font-semibold text-green-700">
+                          {Math.round((winner.topic_coverage || 0) * 100)}% topic coverage
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {rankings && rankings.rankings.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-gray-50">
+                      <tr>
+                        <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Rank</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Student</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Topic Coverage</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Submitted</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-200 bg-white">
+                      {rankings.rankings.map((ranking) => (
+                        <tr key={`${ranking.rank}-${ranking.student_email}`}>
+                          <td className="px-4 py-3 text-sm font-medium text-gray-900">
+                            #{ranking.rank}
+                          </td>
+                          <td className="px-4 py-3 text-sm">
+                            <div className="font-medium text-gray-900">{ranking.student_name}</div>
+                            <div className="text-gray-500">{ranking.student_email}</div>
+                          </td>
+                          <td className="px-4 py-3 text-sm text-gray-900">
+                            {Math.round((ranking.topic_coverage || 0) * 100)}%
+                          </td>
+                          <td className="px-4 py-3 text-sm text-gray-500">
+                            {ranking.submitted_at
+                              ? new Date(ranking.submitted_at).toLocaleString()
+                              : '-'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="py-8 text-center">
+                  <TrophyIcon className="mx-auto mb-3 h-12 w-12 text-gray-300" />
+                  <h4 className="text-base font-medium text-gray-900">No ranked videos yet</h4>
+                  <p className="mt-1 text-sm text-gray-600">
+                    Process video submissions to generate transcripts and rankings.
+                  </p>
+                </div>
+              )}
+
+              <div className="flex justify-end border-t border-gray-200 pt-4">
+                <button
+                  onClick={handleFinalRanking}
+                  disabled={finalizingRanking}
+                  className="btn-primary flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {finalizingRanking ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                      Running Final Ranking...
+                    </>
+                  ) : (
+                    'Run Final Ranking & Notify Winners'
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {selectedSubmission?.transcript && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">Video Transcript</h3>
+                <p className="text-sm text-gray-500">
+                  {selectedSubmission.student_name} — {selectedSubmission.topic}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedSubmission(null)}
+                className="text-gray-400 hover:text-gray-600"
+                aria-label="Close transcript"
+              >
+                <XMarkIcon className="h-6 w-6" />
+              </button>
+            </div>
+            <div className="space-y-4 p-6">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="rounded-lg bg-gray-50 p-4">
+                  <p className="text-xs font-medium uppercase text-gray-500">Words</p>
+                  <p className="text-xl font-semibold text-gray-900">
+                    {selectedSubmission.transcript.word_count}
+                  </p>
+                </div>
+                <div className="rounded-lg bg-gray-50 p-4">
+                  <p className="text-xs font-medium uppercase text-gray-500">Duration</p>
+                  <p className="text-xl font-semibold text-gray-900">
+                    {selectedSubmission.transcript.duration}s
+                  </p>
+                </div>
+                <div className="rounded-lg bg-gray-50 p-4">
+                  <p className="text-xs font-medium uppercase text-gray-500">Topic Coverage</p>
+                  <p className="text-xl font-semibold text-gray-900">
+                    {Math.round(selectedSubmission.transcript.topic_coverage * 100)}%
+                  </p>
+                </div>
+              </div>
+              <div>
+                <h4 className="mb-2 text-sm font-semibold text-gray-900">Transcript</h4>
+                <p className="whitespace-pre-wrap rounded-lg bg-gray-50 p-4 text-sm text-gray-700">
+                  {selectedSubmission.transcript.transcript || 'No transcript text available.'}
+                </p>
+              </div>
+              {selectedSubmission.transcript.evaluation && (
+                <div>
+                  <h4 className="mb-2 text-sm font-semibold text-gray-900">Evaluation</h4>
+                  <pre className="overflow-auto rounded-lg bg-gray-50 p-4 text-xs text-gray-700">
+                    {JSON.stringify(selectedSubmission.transcript.evaluation, null, 2)}
+                  </pre>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

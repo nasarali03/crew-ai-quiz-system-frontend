@@ -59,12 +59,6 @@ export default function QuizDetailPage() {
   const [questionsLoading, setQuestionsLoading] = useState(false)
   const [activeTab, setActiveTab] = useState<'overview' | 'results' | 'questions'>('overview')
 
-  useEffect(() => {
-    if (quizId) {
-      fetchQuizDetails()
-    }
-  }, [quizId])
-
   const fetchQuizDetails = async () => {
     try {
       setLoading(true)
@@ -84,12 +78,25 @@ export default function QuizDetailPage() {
         const resultsResponse = await fetch(`/api/admin/quiz/${quizId}/results`)
         if (resultsResponse.ok) {
           const resultsData = await resultsResponse.json()
-          setResults(resultsData)
+          setResults(
+            Array.isArray(resultsData)
+              ? resultsData.map((result: any, index: number) => ({
+                  ...result,
+                  student_name:
+                    result.student_name ??
+                    result.student?.name ??
+                    'Unknown Student',
+                  student_email:
+                    result.student_email ?? result.student?.email ?? '',
+                  rank: result.rank ?? index + 1,
+                }))
+              : []
+          )
         } else {
           console.log('No quiz results found yet (students haven\'t taken the quiz)')
           setResults([])
         }
-      } catch (error) {
+      } catch {
         console.log('Results endpoint not available or no results yet')
         setResults([])
       }
@@ -100,6 +107,13 @@ export default function QuizDetailPage() {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    if (quizId) {
+      fetchQuizDetails()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quizId])
 
   const getDifficultyColor = (difficulty: string) => {
     switch (difficulty) {
@@ -132,10 +146,13 @@ export default function QuizDetailPage() {
         setQuiz(prev => prev ? { ...prev, is_active: !prev.is_active } : null)
         console.log(`Quiz ${quiz.is_active ? 'deactivated' : 'activated'} successfully`)
       } else {
+        const errorData = await response.json().catch(() => null)
         console.error('Failed to toggle quiz status')
+        alert(errorData?.detail || 'Failed to update quiz status')
       }
     } catch (error) {
       console.error('Error toggling quiz status:', error)
+      alert('Error updating quiz status')
     }
   }
 
@@ -159,22 +176,25 @@ export default function QuizDetailPage() {
         body: JSON.stringify({ quiz_id: quizId }),
       })
       
+      const result = await response.json().catch(() => null)
       if (response.ok) {
-        const result = await response.json()
-        console.log('✅ Invitations sent successfully:', result)
-        
-        const message = `Successfully sent ${result.invitations_sent || 0} invitations!`
-        if (result.failed_invitations && result.failed_invitations.length > 0) {
+        if (result?.success === false) {
+          alert(result?.message || result?.detail || 'Failed to send invitations. Please try again.')
+          return
+        }
+
+        const message = `Successfully sent ${result?.invitations_sent || 0} invitations!`
+        if (result?.failed_invitations && result.failed_invitations.length > 0) {
           alert(`${message}\n\nFailed to send ${result.failed_invitations.length} invitations.`)
         } else {
           alert(message)
         }
-        
+
         // Navigate to invitations page to see results
         router.push('/admin/invitations')
       } else {
         console.error('❌ Failed to send invitations:', response.status, response.statusText)
-        alert('Failed to send invitations. Please try again.')
+        alert(result?.detail || result?.message || 'Failed to send invitations. Please try again.')
       }
     } catch (error) {
       console.error('❌ Error sending invitations:', error)
@@ -188,7 +208,11 @@ export default function QuizDetailPage() {
       return
     }
     
-    // Create CSV content
+    // Create CSV content with values escaped for CSV compatibility
+    const escapeCsv = (value: unknown) => {
+      const text = String(value ?? '')
+      return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+    }
     const csvContent = [
       ['Rank', 'Student Name', 'Email', 'Score', 'Percentage', 'Completed At'],
       ...results.map(result => [
@@ -199,7 +223,7 @@ export default function QuizDetailPage() {
         `${result.percentage}%`,
         new Date(result.completed_at).toLocaleString()
       ])
-    ].map(row => row.join(',')).join('\n')
+    ].map(row => row.map(escapeCsv).join(',')).join('\n')
 
     // Download CSV
     const blob = new Blob([csvContent], { type: 'text/csv' })
@@ -247,15 +271,22 @@ export default function QuizDetailPage() {
         })
       })
 
+      const result = await response.json().catch(() => null)
       if (response.ok) {
+        if (result?.success === false) {
+          alert(result?.message || result?.detail || 'Failed to regenerate questions')
+          return
+        }
         console.log('Questions regenerated successfully')
         // Refresh questions after regeneration
         await fetchQuestions()
       } else {
         console.error('Failed to regenerate questions')
+        alert(result?.detail || result?.message || 'Failed to regenerate questions')
       }
     } catch (error) {
       console.error('Error regenerating questions:', error)
+      alert('Error regenerating questions')
     }
   }
 

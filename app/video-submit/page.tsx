@@ -50,28 +50,32 @@ export default function VideoSubmissionPage() {
   const onSubmit = async (data: VideoSubmissionForm) => {
     setSubmitting(true)
     try {
-      const response = await fetch('/api/video/submit', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          video_url: data.videoUrl,
-          topic: data.topic
-        })
-      })
+      const response = await fetch(
+        `/api/video/submit?student_email=${encodeURIComponent(data.studentEmail)}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            video_url: data.videoUrl,
+            topic: data.topic
+          })
+        }
+      )
 
+      const result = await response.json().catch(() => null)
       if (!response.ok) {
-        throw new Error('Failed to submit video')
+        throw new Error(result?.detail || 'Failed to submit video')
       }
 
-      const result = await response.json()
       setSubmitted(true)
       toast.success('Video submitted successfully!')
 
     } catch (error) {
       console.error('Error submitting video:', error)
-      toast.error('Failed to submit video')
+      const message = error instanceof Error ? error.message : 'Failed to submit video'
+      toast.error(message)
     } finally {
       setSubmitting(false)
     }

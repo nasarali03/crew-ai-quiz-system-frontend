@@ -18,7 +18,7 @@ cp env.example .env.local
 Edit `.env.local`:
 
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:8000
+NEXT_PUBLIC_API_URL=http://localhost:8025
 NEXT_PUBLIC_APP_NAME=CrewAI Quiz System
 NEXT_PUBLIC_ENABLE_DEBUG=true
 ```

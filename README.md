@@ -59,7 +59,7 @@ frontend/
 
 ```env
 # .env.local
-NEXT_PUBLIC_API_URL=http://localhost:8000
+NEXT_PUBLIC_API_URL=http://localhost:8025
 
 # For production
 # NEXT_PUBLIC_API_URL=https://your-backend.vercel.app

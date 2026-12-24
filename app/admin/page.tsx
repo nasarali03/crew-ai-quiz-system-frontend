@@ -2,13 +2,13 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { adminAPI } from '@/lib/api'
+import { adminAPI, authAPI } from '@/lib/api'
 
 interface DashboardStats {
   totalStudents: number
   totalQuizzes: number
   activeQuizzes: number
-  completedQuizzes: number
+  inactiveQuizzes: number
   pendingVideos: number
   processedVideos: number
 }
@@ -22,27 +22,30 @@ interface RecentActivity {
 }
 
 export default function AdminDashboard() {
-  const [admin, setAdmin] = useState<any>({ name: 'Admin' })
+  const [admin, setAdmin] = useState<any>(null)
   const [stats, setStats] = useState<DashboardStats>({
     totalStudents: 0,
     totalQuizzes: 0,
     activeQuizzes: 0,
-    completedQuizzes: 0,
+    inactiveQuizzes: 0,
     pendingVideos: 0,
     processedVideos: 0
   })
   const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    // Fetch dashboard data
-    fetchDashboardData()
-  }, [])
-
   const fetchDashboardData = async () => {
     try {
       setLoading(true)
       
+      // Fetch current admin profile
+      try {
+        const meResponse = await authAPI.getMe()
+        setAdmin(meResponse.data)
+      } catch {
+        setAdmin(null)
+      }
+
       // Fetch students data
       const studentsResponse = await adminAPI.getStudents()
       const students = studentsResponse.data || []
@@ -54,46 +57,48 @@ export default function AdminDashboard() {
       // Fetch video submissions
       const videosResponse = await fetch('/api/video/submissions')
       const videos = videosResponse.ok ? await videosResponse.json() : []
+      const videoList = Array.isArray(videos) ? videos : []
       
       // Calculate stats
       const totalStudents = students.length
       const totalQuizzes = quizzes.length
-      const activeQuizzes = quizzes.filter((q: any) => q.status === 'active').length
-      const completedQuizzes = quizzes.filter((q: any) => q.status === 'completed').length
-      const pendingVideos = videos.filter((v: any) => v.status === 'pending').length
-      const processedVideos = videos.filter((v: any) => v.status === 'processed').length
+      const activeQuizzes = quizzes.filter((q: any) => q.is_active).length
+      // The backend tracks quiz activation only (there is no 'completed' status)
+      const inactiveQuizzes = quizzes.filter((q: any) => !q.is_active).length
+      const pendingVideos = videoList.filter((v: any) => !v.is_processed).length
+      const processedVideos = videoList.filter((v: any) => v.is_processed).length
       
       setStats({
         totalStudents,
         totalQuizzes,
         activeQuizzes,
-        completedQuizzes,
+        inactiveQuizzes,
         pendingVideos,
         processedVideos
       })
       
       // Generate recent activity from actual data
       const recentActivity = [
-        ...quizzes.slice(0, 2).map((quiz: any, index: number) => ({
+        ...quizzes.slice(0, 2).map((quiz: any) => ({
           id: `quiz-${quiz.id}`,
           type: 'quiz_created' as const,
           title: quiz.title,
           timestamp: new Date(quiz.created_at).toLocaleString(),
           status: 'success' as const
         })),
-        ...students.slice(0, 1).map((student: any, index: number) => ({
+        ...students.slice(0, 1).map((student: any) => ({
           id: `student-${student.id}`,
           type: 'student_uploaded' as const,
           title: `${students.length} students uploaded`,
-          timestamp: new Date().toLocaleString(),
+          timestamp: new Date(student.created_at).toLocaleString(),
           status: 'success' as const
         })),
-        ...videos.slice(0, 1).map((video: any, index: number) => ({
+        ...videoList.slice(0, 1).map((video: any) => ({
           id: `video-${video.id}`,
           type: 'video_submitted' as const,
-          title: `${videos.length} video submissions received`,
-          timestamp: new Date(video.created_at).toLocaleString(),
-          status: video.status === 'processed' ? 'success' as const : 'pending' as const
+          title: `${videoList.length} video submissions received`,
+          timestamp: new Date(video.submitted_at || video.created_at).toLocaleString(),
+          status: video.is_processed ? 'success' as const : 'pending' as const
         }))
       ].slice(0, 4)
       
@@ -105,7 +110,7 @@ export default function AdminDashboard() {
         totalStudents: 0,
         totalQuizzes: 0,
         activeQuizzes: 0,
-        completedQuizzes: 0,
+        inactiveQuizzes: 0,
         pendingVideos: 0,
         processedVideos: 0
       })
@@ -113,6 +118,11 @@ export default function AdminDashboard() {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    // Fetch dashboard data
+    fetchDashboardData()
+  }, [])
 
   if (loading) {
     return (
@@ -140,7 +150,6 @@ export default function AdminDashboard() {
               <div className="p-4 bg-gray-100 rounded-xl group-hover:bg-gray-200 transition-colors">
                 <span className="text-2xl icon-mono icon-primary">👨‍🎓</span>
               </div>
-              <span className="text-sm font-medium text-gray-600 bg-gray-100 px-3 py-1 rounded-full">+12%</span>
             </div>
             <h3 className="text-lg font-semibold text-gray-900 mb-2">Total Students</h3>
             <p className="text-4xl font-bold text-gradient">{stats.totalStudents}</p>
@@ -152,7 +161,6 @@ export default function AdminDashboard() {
               <div className="p-4 bg-gray-100 rounded-xl group-hover:bg-gray-200 transition-colors">
                 <span className="text-2xl icon-mono icon-success">🧠</span>
               </div>
-              <span className="text-sm font-medium text-gray-600 bg-gray-100 px-3 py-1 rounded-full">+2</span>
             </div>
             <h3 className="text-lg font-semibold text-gray-900 mb-2">Active Quizzes</h3>
             <p className="text-4xl font-bold text-gradient">{stats.activeQuizzes}</p>
@@ -164,10 +172,9 @@ export default function AdminDashboard() {
               <div className="p-4 bg-gray-100 rounded-xl group-hover:bg-purple-50 transition-colors">
                 <span className="text-2xl icon-mono icon-primary">📈</span>
               </div>
-              <span className="text-sm font-medium text-gray-600 bg-gray-100 px-3 py-1 rounded-full">+5</span>
             </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">Completed Quizzes</h3>
-            <p className="text-4xl font-bold text-gradient">{stats.completedQuizzes}</p>
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">Inactive Quizzes</h3>
+            <p className="text-4xl font-bold text-gradient">{stats.inactiveQuizzes}</p>
           </div>
         </div>
         <div className="card hover-lift group">
@@ -176,7 +183,6 @@ export default function AdminDashboard() {
               <div className="p-4 bg-gray-100 rounded-xl group-hover:bg-orange-50 transition-colors">
                 <span className="text-2xl icon-mono icon-warning">🎬</span>
               </div>
-              <span className="text-sm font-medium text-gray-600 bg-gray-100 px-3 py-1 rounded-full">-3</span>
             </div>
             <h3 className="text-lg font-semibold text-gray-900 mb-2">Pending Videos</h3>
             <p className="text-4xl font-bold text-gradient">{stats.pendingVideos}</p>
@@ -188,7 +194,6 @@ export default function AdminDashboard() {
               <div className="p-4 bg-gray-100 rounded-xl group-hover:bg-green-50 transition-colors">
                 <span className="text-2xl icon-mono icon-success">✨</span>
               </div>
-              <span className="text-sm font-medium text-gray-600 bg-gray-100 px-3 py-1 rounded-full">+8</span>
             </div>
             <h3 className="text-lg font-semibold text-gray-900 mb-2">Processed Videos</h3>
             <p className="text-4xl font-bold text-gradient">{stats.processedVideos}</p>
@@ -200,7 +205,6 @@ export default function AdminDashboard() {
               <div className="p-4 bg-gray-100 rounded-xl group-hover:bg-gray-50 transition-colors">
                 <span className="text-2xl icon-mono">📚</span>
               </div>
-              <span className="text-sm font-medium text-gray-600 bg-gray-100 px-3 py-1 rounded-full">+1</span>
             </div>
             <h3 className="text-lg font-semibold text-gray-900 mb-2">Total Quizzes</h3>
             <p className="text-4xl font-bold text-gradient">{stats.totalQuizzes}</p>
@@ -276,7 +280,11 @@ export default function AdminDashboard() {
           <h2 className="text-lg font-semibold text-gray-900">Recent Activity</h2>
         </div>
         <div className="divide-y divide-gray-200">
-          {recentActivity.map((activity) => (
+          {recentActivity.length === 0 ? (
+            <div className="px-6 py-8 text-center text-sm text-gray-500">
+              No recent activity yet
+            </div>
+          ) : recentActivity.map((activity) => (
             <div key={activity.id} className="px-6 py-4 flex items-center">
               <div className="flex-shrink-0">
                 <div className={`w-2 h-2 rounded-full ${

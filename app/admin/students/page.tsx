@@ -10,33 +10,86 @@ interface Student {
   student_id?: string
   data?: string
   extra_info?: string
-  status: 'active' | 'inactive'
-  lastActive: string
+  created_at?: string
   quizzesCompleted: number
   averageScore: number
+  lastActive: string
+}
+
+interface StudentResult {
+  id: string
+  student_id?: string
+  percentage?: number
+  completed_at?: string
 }
 
 export default function StudentsPage() {
   const [searchTerm, setSearchTerm] = useState('')
-  const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>('all')
   const [students, setStudents] = useState<Student[]>([])
+  const [totalResults, setTotalResults] = useState(0)
+  const [overallAverage, setOverallAverage] = useState(0)
   const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    fetchStudents()
-  }, [])
 
   const fetchStudents = async () => {
     try {
       setLoading(true)
-      const response = await fetch('/api/admin/students')
-      if (response.ok) {
-        const data = await response.json()
-        setStudents(data)
-      } else {
+      const [studentsResponse, resultsResponse] = await Promise.all([
+        fetch('/api/admin/students'),
+        fetch('/api/admin/results'),
+      ])
+
+      if (!studentsResponse.ok) {
         console.error('Failed to fetch students')
         setStudents([])
+        return
       }
+
+      const rawStudents = await studentsResponse.json()
+      const results = resultsResponse.ok ? await resultsResponse.json() : []
+      const resultsByStudent = new Map<string, StudentResult[]>()
+
+      for (const result of Array.isArray(results) ? results : []) {
+        if (!result.student_id) continue
+        const existing = resultsByStudent.get(result.student_id) || []
+        existing.push(result)
+        resultsByStudent.set(result.student_id, existing)
+      }
+
+      const mapped: Student[] = Array.isArray(rawStudents)
+        ? rawStudents.map((student: any) => {
+            const studentResults = resultsByStudent.get(student.id) || []
+            const percentages = studentResults
+              .map(result => Number(result.percentage) || 0)
+            const averageScore = percentages.length
+              ? Math.round(percentages.reduce((sum, value) => sum + value, 0) / percentages.length)
+              : 0
+            const latestResult = studentResults
+              .map(result => result.completed_at)
+              .filter((value): value is string => Boolean(value))
+              .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0]
+
+            return {
+              ...student,
+              quizzesCompleted: studentResults.length,
+              averageScore,
+              lastActive: latestResult ? new Date(latestResult).toLocaleDateString() : '-',
+            }
+          })
+        : []
+
+      setStudents(mapped)
+      const allResults = Array.isArray(results) ? results : []
+      setTotalResults(allResults.length)
+      setOverallAverage(
+        allResults.length
+          ? Math.round(
+              allResults.reduce(
+                (sum: number, result: any) => sum + (Number(result.percentage) || 0),
+                0
+              ) / allResults.length
+            )
+          : 0
+      )
     } catch (error) {
       console.error('Error fetching students:', error)
       setStudents([])
@@ -45,11 +98,17 @@ export default function StudentsPage() {
     }
   }
 
+  useEffect(() => {
+    fetchStudents()
+  }, [])
+
   const filteredStudents = students.filter(student => {
-    const matchesSearch = student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         student.email.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesFilter = filterStatus === 'all' || student.status === filterStatus
-    return matchesSearch && matchesFilter
+    const term = searchTerm.toLowerCase()
+    return (
+      student.name.toLowerCase().includes(term) ||
+      student.email.toLowerCase().includes(term) ||
+      (student.student_id || '').toLowerCase().includes(term)
+    )
   })
 
   if (loading) {
@@ -83,58 +142,24 @@ export default function StudentsPage() {
           <p className="text-3xl font-bold text-blue-600">{students.length}</p>
         </div>
         <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">Active Students</h3>
-          <p className="text-3xl font-bold text-green-600">
-            {students.filter(s => s.status === 'active').length}
-          </p>
+          <h3 className="text-lg font-semibold text-gray-900 mb-2">Quizzes Completed</h3>
+          <p className="text-3xl font-bold text-green-600">{totalResults}</p>
         </div>
         <div className="bg-white rounded-lg shadow p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-2">Average Score</h3>
-          <p className="text-3xl font-bold text-purple-600">
-            {Math.round(students.reduce((acc, s) => acc + s.averageScore, 0) / students.length)}%
-          </p>
+          <p className="text-3xl font-bold text-purple-600">{overallAverage}%</p>
         </div>
       </div>
 
-      {/* Filters */}
+      {/* Search */}
       <div className="bg-white rounded-lg shadow p-6">
-        <div className="flex flex-col sm:flex-row gap-4">
-          <div className="flex-1">
-            <input
-              type="text"
-              placeholder="Search students..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="input-field"
-            />
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setFilterStatus('all')}
-              className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                filterStatus === 'all' ? 'bg-primary-600 text-white' : 'bg-gray-200 text-gray-700'
-              }`}
-            >
-              All
-            </button>
-            <button
-              onClick={() => setFilterStatus('active')}
-              className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                filterStatus === 'active' ? 'bg-primary-600 text-white' : 'bg-gray-200 text-gray-700'
-              }`}
-            >
-              Active
-            </button>
-            <button
-              onClick={() => setFilterStatus('inactive')}
-              className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                filterStatus === 'inactive' ? 'bg-primary-600 text-white' : 'bg-gray-200 text-gray-700'
-              }`}
-            >
-              Inactive
-            </button>
-          </div>
-        </div>
+        <input
+          type="text"
+          placeholder="Search students by name, email, or ID..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="input-field"
+        />
       </div>
 
       {/* Students List */}
@@ -156,9 +181,6 @@ export default function StudentsPage() {
                   Data
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Status
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Quizzes
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -166,9 +188,6 @@ export default function StudentsPage() {
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Last Active
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Actions
                 </th>
               </tr>
             </thead>
@@ -194,37 +213,36 @@ export default function StudentsPage() {
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     {student.data || '-'}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                      student.status === 'active' 
-                        ? 'bg-green-100 text-green-800' 
-                        : 'bg-red-100 text-red-800'
-                    }`}>
-                      {student.status}
-                    </span>
-                  </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     {student.quizzesCompleted}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {student.averageScore}%
+                    {student.quizzesCompleted > 0 ? `${student.averageScore}%` : '-'}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                     {student.lastActive}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <button className="text-primary-600 hover:text-primary-900 mr-4">
-                      View
-                    </button>
-                    <button className="text-gray-600 hover:text-gray-900">
-                      Edit
-                    </button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+
+        {filteredStudents.length === 0 && (
+          <div className="text-center py-12">
+            <h3 className="text-lg font-medium text-gray-900 mb-2">No students found</h3>
+            <p className="text-gray-600 mb-4">
+              {searchTerm
+                ? 'Try adjusting your search terms'
+                : 'Upload an Excel file to add students to the roster'}
+            </p>
+            {!searchTerm && (
+              <Link href="/admin/upload" className="btn-primary">
+                Upload Students
+              </Link>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )

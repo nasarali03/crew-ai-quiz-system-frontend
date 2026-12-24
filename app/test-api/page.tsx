@@ -9,13 +9,16 @@ interface TestResult {
   data?: any
 }
 
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8025'
+
 export default function TestAPIPage() {
   const [results, setResults] = useState<TestResult[]>([])
   const [testing, setTesting] = useState(false)
 
-  const testEndpoint = async (endpoint: string, method: string = 'GET', body?: any) => {
+  const testEndpoint = async (endpoint: string, method: string = 'GET', body?: any): Promise<TestResult> => {
     try {
-      const response = await fetch(endpoint, {
+      const response = await fetch(`${API_BASE_URL}${endpoint}`, {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -24,7 +27,7 @@ export default function TestAPIPage() {
       })
 
       const data = await response.json()
-      
+
       return {
         endpoint,
         status: response.ok ? 'success' : 'error',
@@ -46,23 +49,23 @@ export default function TestAPIPage() {
     setResults([])
 
     const tests = [
-      // Health check
+      // Health checks
+      { endpoint: '/health', method: 'GET' },
       { endpoint: '/api/health', method: 'GET' },
-      { endpoint: '/api/', method: 'GET' },
-      
-      // Admin endpoints (these will fail without auth, but we can test the structure)
+
+      // Admin endpoints
       { endpoint: '/api/admin/students', method: 'GET' },
       { endpoint: '/api/admin/quizzes', method: 'GET' },
-      
-      // Quiz endpoints (these will fail without valid tokens, but we can test the structure)
+      { endpoint: '/api/admin/results', method: 'GET' },
+      { endpoint: '/api/admin/invitations', method: 'GET' },
+
+      // Quiz endpoints (invalid token should return 404)
       { endpoint: '/api/quiz/test-token', method: 'GET' },
       { endpoint: '/api/quiz/test-token/questions', method: 'GET' },
-      
+
       // Video endpoints
       { endpoint: '/api/video/submissions', method: 'GET' },
-      
-      // Workflow endpoints
-      { endpoint: '/api/workflow/automated', method: 'POST' },
+      { endpoint: '/api/video/rankings', method: 'GET' },
     ]
 
     const testResults: TestResult[] = []
@@ -81,11 +84,15 @@ export default function TestAPIPage() {
 
   const testVideoSubmission = async () => {
     const testData = {
-      video_url: 'https://www.youtube.com/watch?v=test',
+      video_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
       topic: 'Test Topic'
     }
 
-    const result = await testEndpoint('/api/video/submit', 'POST', testData)
+    const result = await testEndpoint(
+      '/api/video/submit?student_email=test%40example.com',
+      'POST',
+      testData
+    )
     setResults(prev => [...prev, result])
   }
 
@@ -94,8 +101,10 @@ export default function TestAPIPage() {
       title: 'Test Quiz',
       description: 'Test Description',
       topic: 'Test Topic',
+      difficulty: 'medium',
       time_per_question: 60,
-      total_questions: 5
+      total_questions: 5,
+      question_type: 'MCQ'
     }
 
     const result = await testEndpoint('/api/admin/create-quiz', 'POST', testData)
@@ -185,10 +194,10 @@ export default function TestAPIPage() {
             <h3 className="font-semibold text-blue-900 mb-2">Expected Results</h3>
             <ul className="text-sm text-blue-800 space-y-1">
               <li>• Health endpoints should return 200 OK</li>
-              <li>• Admin endpoints should return 401 Unauthorized (no auth token)</li>
-              <li>• Quiz endpoints should return 404 Not Found (invalid token)</li>
-              <li>• Video endpoints should work without authentication</li>
-              <li>• Workflow endpoints should return 401 Unauthorized (no auth token)</li>
+              <li>• Admin endpoints should return 200 OK with PostgreSQL data</li>
+              <li>• Quiz endpoints should return 404 Not Found for an invalid token</li>
+              <li>• Video endpoints should return 200 OK</li>
+              <li>• Video submission and quiz creation check the real validation rules</li>
             </ul>
           </div>
         </div>

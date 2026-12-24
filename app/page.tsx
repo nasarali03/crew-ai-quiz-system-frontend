@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<'admin' | 'student'>('admin')
@@ -139,6 +140,16 @@ function AdminPortal() {
 }
 
 function StudentPortal() {
+  const router = useRouter()
+  const [token, setToken] = useState('')
+
+  const handleAccessQuiz = (event: React.FormEvent) => {
+    event.preventDefault()
+    const trimmed = token.trim()
+    if (!trimmed) return
+    router.push(`/quiz/${encodeURIComponent(trimmed)}`)
+  }
+
   return (
     <div className="space-y-8">
       <div className="text-center">
@@ -161,16 +172,18 @@ function StudentPortal() {
             <p className="text-gray-600 mb-4">
               Enter your quiz token to access your assigned quiz
             </p>
-            <div className="space-y-4">
+            <form onSubmit={handleAccessQuiz} className="space-y-4">
               <input
                 type="text"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
                 placeholder="Enter quiz token"
                 className="input-field"
               />
-              <button className="btn-primary w-full">
+              <button type="submit" disabled={!token.trim()} className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed">
                 Access Quiz
               </button>
-            </div>
+            </form>
           </div>
         </div>
       </div>
@@ -180,35 +193,25 @@ function StudentPortal() {
           icon="✏️"
           title="Take Quiz"
           description="Complete your assigned quiz with timed questions"
-          color="blue"
         />
         <StudentCard
           icon="🎤"
           title="Submit Video"
-          description="Upload your video response for evaluation"
-          color="green"
+          description="Submit your video response for evaluation"
+          href="/video-submit"
         />
       </div>
     </div>
   )
 }
 
-function AdminCard({ icon, title, description, href, color }: {
+function AdminCard({ icon, title, description, href }: {
   icon: string
   title: string
   description: string
   href: string
   color: string
 }) {
-  const colorClasses = {
-    blue: 'gradient-secondary',
-    green: 'gradient-success',
-    purple: 'gradient-primary',
-    orange: 'gradient-warning',
-    red: 'gradient-danger',
-    gray: 'bg-gradient-to-r from-gray-400 to-gray-600',
-  }
-
   return (
     <Link href={href} className="card hover-lift group">
       <div className="card-body">
@@ -232,32 +235,35 @@ function AdminCard({ icon, title, description, href, color }: {
   )
 }
 
-function StudentCard({ icon, title, description, color }: {
+function StudentCard({ icon, title, description, href }: {
   icon: string
   title: string
   description: string
-  color: string
+  href?: string
 }) {
-  const colorClasses = {
-    blue: 'text-blue-600 bg-blue-100',
-    green: 'text-green-600 bg-green-100',
-  }
-
-  return (
-    <div className="card hover-lift group">
-      <div className="card-body">
-        <div className="flex items-center mb-4">
-          <div className="p-3 bg-gray-100 rounded-lg group-hover:bg-indigo-50 transition-colors">
-            <span className="text-2xl icon-mono group-hover:icon-primary">{icon}</span>
-          </div>
-          <h3 className="ml-3 text-lg font-semibold text-gray-900 group-hover:text-gray-700 transition-colors">
-            {title}
-          </h3>
+  const content = (
+    <div className="card-body">
+      <div className="flex items-center mb-4">
+        <div className="p-3 bg-gray-100 rounded-lg group-hover:bg-indigo-50 transition-colors">
+          <span className="text-2xl icon-mono group-hover:icon-primary">{icon}</span>
         </div>
-        <p className="text-gray-600">
-          {description}
-        </p>
+        <h3 className="ml-3 text-lg font-semibold text-gray-900 group-hover:text-gray-700 transition-colors">
+          {title}
+        </h3>
       </div>
+      <p className="text-gray-600">
+        {description}
+      </p>
     </div>
   )
+
+  if (href) {
+    return (
+      <Link href={href} className="card hover-lift group">
+        {content}
+      </Link>
+    )
+  }
+
+  return <div className="card hover-lift group">{content}</div>
 }

@@ -3,11 +3,10 @@
 import { useState } from 'react'
 import { 
   CogIcon,
-  KeyIcon,
   EnvelopeIcon,
   VideoCameraIcon,
   AcademicCapIcon,
-  SaveIcon
+  CheckCircleIcon
 } from '@heroicons/react/24/outline'
 
 export default function SettingsPage() {
@@ -360,7 +359,7 @@ export default function SettingsPage() {
                 </>
               ) : (
                 <>
-                  <SaveIcon className="h-4 w-4 mr-2" />
+                  <CheckCircleIcon className="h-4 w-4 mr-2" />
                   Save Settings
                 </>
               )}

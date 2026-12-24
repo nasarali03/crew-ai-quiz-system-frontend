@@ -40,20 +40,9 @@ export default function CreateQuizPage() {
     }
   })
 
-  // Debug: Log form values
-  const watchedValues = watch()
-  console.log('Form values:', watchedValues)
-  
-  // Test if inputs are working
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    console.log('Input changed:', e.target.name, e.target.value)
-  }
-
   const onSubmit = async (data: QuizFormData) => {
     setCreating(true)
     try {
-      console.log('Sending quiz data:', data)
-      
       // Create quiz
       const quizResponse = await fetch('/api/admin/create-quiz', {
         method: 'POST',
@@ -64,9 +53,8 @@ export default function CreateQuizPage() {
       })
 
       if (!quizResponse.ok) {
-        const errorData = await quizResponse.json()
-        console.error('Quiz creation error:', errorData)
-        throw new Error(`Failed to create quiz: ${errorData.detail || 'Unknown error'}`)
+        const errorData = await quizResponse.json().catch(() => null)
+        throw new Error(errorData?.detail || 'Failed to create quiz')
       }
 
       const quiz = await quizResponse.json()
@@ -77,20 +65,25 @@ export default function CreateQuizPage() {
       const questionsResponse = await fetch(`/api/admin/quiz/${quiz.id}/generate-questions`, {
         method: 'POST'
       })
+      const questionsResult = await questionsResponse.json().catch(() => null)
 
       if (!questionsResponse.ok) {
-        throw new Error('Failed to generate questions')
+        throw new Error(questionsResult?.detail || 'Failed to generate questions')
       }
 
-      const questionsResult = await questionsResponse.json()
-      toast.success('Questions generated successfully!')
+      if (questionsResult?.success === false) {
+        toast.error(questionsResult.message || 'Questions could not be generated')
+      } else {
+        toast.success('Questions generated successfully!')
+      }
 
       // Redirect to quiz management
       router.push(`/admin/quizzes/${quiz.id}`)
 
     } catch (error) {
       console.error('Error creating quiz:', error)
-      toast.error('Failed to create quiz')
+      const message = error instanceof Error ? error.message : 'Failed to create quiz'
+      toast.error(message)
     } finally {
       setCreating(false)
       setGeneratingQuestions(false)
@@ -130,7 +123,6 @@ export default function CreateQuizPage() {
                 className="input-field"
                 placeholder="e.g., Python Fundamentals Quiz"
                 style={{ color: '#111827', backgroundColor: '#ffffff' }}
-                onChange={handleInputChange}
               />
               {errors.title && (
                 <p className="mt-1 text-sm text-red-600">{errors.title.message}</p>

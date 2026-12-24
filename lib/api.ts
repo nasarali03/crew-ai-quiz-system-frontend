@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8025'
 
 // Create axios instance
 const api = axios.create({
@@ -26,10 +26,18 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const requestUrl: string = error.config?.url || ''
+    const isAuthAttempt =
+      requestUrl.includes('/api/auth/login') ||
+      requestUrl.includes('/api/auth/register') ||
+      requestUrl.includes('/api/auth/google')
+
+    if (error.response?.status === 401 && !isAuthAttempt) {
       // Unauthorized - redirect to login
       localStorage.removeItem('admin_token')
-      window.location.href = '/admin/login'
+      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/admin/login')) {
+        window.location.replace('/admin/login')
+      }
     } else if (error.code === 'ECONNREFUSED' || error.message?.includes('Network Error')) {
       // Backend not running
       console.error('Backend server is not running. Please start the backend server.')

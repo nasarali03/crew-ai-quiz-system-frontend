@@ -6,25 +6,30 @@ import Link from 'next/link'
 import { 
   CheckCircleIcon,
   XCircleIcon,
-  ClockIcon,
   TrophyIcon,
   ArrowRightIcon,
   HomeIcon
 } from '@heroicons/react/24/outline'
+
+interface AnswerReview {
+  question_text: string
+  student_answer: string
+  correct_answer: string
+  is_correct: boolean
+}
 
 interface QuizResult {
   id: string
   total_score: number
   total_questions: number
   percentage: number
-  rank: number
+  rank: number | null
   completed_at: string
-  answers: {
-    question_text: string
-    student_answer: string
-    correct_answer: string
-    is_correct: boolean
-  }[]
+  answers?: AnswerReview[]
+  student?: {
+    name: string
+    email: string
+  }
 }
 
 export default function QuizResultsPage() {
@@ -34,40 +39,33 @@ export default function QuizResultsPage() {
   const [result, setResult] = useState<QuizResult | null>(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    if (token) {
-      fetchQuizResult()
-    }
-  }, [token])
-
-  const fetchQuizResult = async () => {
+  const fetchQuizResult = () => {
     try {
       setLoading(true)
-      const response = await fetch(`/api/quiz/${token}/results`)
-      if (response.ok) {
-        const data = await response.json()
-        setResult(data)
+      const stored = sessionStorage.getItem(`quiz_result_${token}`)
+      if (stored) {
+        setResult(JSON.parse(stored))
       } else {
-        console.error('Failed to fetch quiz result')
         setResult(null)
       }
     } catch (error) {
-      console.error('Error fetching quiz result:', error)
+      console.error('Error loading quiz result:', error)
       setResult(null)
     } finally {
       setLoading(false)
     }
   }
 
-  const getScoreColor = (percentage: number) => {
-    if (percentage >= 80) return 'text-green-600 bg-green-100'
-    if (percentage >= 60) return 'text-yellow-600 bg-yellow-100'
-    return 'text-red-600 bg-red-100'
-  }
+  useEffect(() => {
+    if (token) {
+      fetchQuizResult()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
 
-  const getRankIcon = (rank: number) => {
+  const getRankIcon = (rank: number | null) => {
     if (rank === 1) return <TrophyIcon className="h-6 w-6 text-yellow-500" />
-    if (rank <= 3) return <TrophyIcon className="h-6 w-6 text-gray-400" />
+    if (rank !== null && rank <= 3) return <TrophyIcon className="h-6 w-6 text-gray-400" />
     return null
   }
 
@@ -145,7 +143,9 @@ export default function QuizResultsPage() {
                 <div className="flex items-center justify-center mb-2">
                   <TrophyIcon className="h-8 w-8 text-yellow-600" />
                 </div>
-                <p className="text-2xl font-bold text-gray-900">#{result.rank}</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  {result.rank !== null ? `#${result.rank}` : 'Pending'}
+                </p>
                 <p className="text-sm text-gray-600">Your Rank</p>
               </div>
             </div>
@@ -153,11 +153,12 @@ export default function QuizResultsPage() {
         </div>
 
         {/* Detailed Results */}
+        {(result.answers?.length ?? 0) > 0 && (
         <div className="bg-white rounded-lg shadow-md p-6 mb-8">
           <h3 className="text-xl font-semibold text-gray-900 mb-6">Question Review</h3>
           
           <div className="space-y-6">
-            {result.answers.map((answer, index) => (
+            {result.answers?.map((answer, index) => (
               <div key={index} className="border border-gray-200 rounded-lg p-4">
                 <div className="flex items-start justify-between mb-3">
                   <h4 className="text-lg font-medium text-gray-900">
@@ -199,6 +200,7 @@ export default function QuizResultsPage() {
             ))}
           </div>
         </div>
+        )}
 
         {/* Next Steps */}
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 mb-8">
@@ -222,7 +224,7 @@ export default function QuizResultsPage() {
         </div>
 
         {/* Actions */}
-        <div className="flex justify-center space-x-4">
+        <div className="flex justify-center">
           <Link
             href="/"
             className="btn-secondary flex items-center"
@@ -230,11 +232,6 @@ export default function QuizResultsPage() {
             <HomeIcon className="h-4 w-4 mr-2" />
             Back to Home
           </Link>
-          
-          <button className="btn-primary flex items-center">
-            <ClockIcon className="h-4 w-4 mr-2" />
-            Retake Quiz
-          </button>
         </div>
       </div>
     </div>

@@ -61,6 +61,7 @@ export default function EditQuizPage() {
     if (quizId) {
       fetchQuiz()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quizId])
 
   const fetchQuiz = async () => {
@@ -262,6 +263,17 @@ export default function EditQuizPage() {
                     <p className="mt-1 text-sm text-gray-600">{option.description}</p>
                   </label>
                 ))}
+              </div>
+            </div>
+
+            {/* Question Type */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Question Type
+              </label>
+              <input type="hidden" {...register('question_type')} />
+              <div className="input-field bg-gray-50 text-gray-700">
+                Multiple Choice Questions (MCQ)
               </div>
             </div>
 

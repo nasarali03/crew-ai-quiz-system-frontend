@@ -24,15 +24,12 @@ export default function UploadStudentsPage() {
   const [file, setFile] = useState<File | null>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadedStudents, setUploadedStudents] = useState<UploadedStudent[]>([])
-  const [preview, setPreview] = useState<any[]>([])
   const router = useRouter()
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
     const file = acceptedFiles[0]
     if (file) {
       setFile(file)
-      // Preview the file content
-      previewFile(file)
     }
   }, [])
 
@@ -44,38 +41,6 @@ export default function UploadStudentsPage() {
     },
     multiple: false
   })
-
-  const previewFile = (file: File) => {
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      // This would normally parse the Excel file
-      // For demo purposes, we'll show mock data
-      setPreview([
-        { 
-          name: 'John Doe', 
-          email: 'john@example.com', 
-          student_id: 'STU001',
-          data: 'Computer Science Major',
-          extra_info: 'Computer Science' 
-        },
-        { 
-          name: 'Jane Smith', 
-          email: 'jane@example.com', 
-          student_id: 'STU002',
-          data: 'Mathematics Major',
-          extra_info: 'Mathematics' 
-        },
-        { 
-          name: 'Bob Johnson', 
-          email: 'bob@example.com', 
-          student_id: 'STU003',
-          data: 'Physics Major',
-          extra_info: 'Physics' 
-        }
-      ])
-    }
-    reader.readAsArrayBuffer(file)
-  }
 
   const handleUpload = async () => {
     if (!file) return
@@ -103,8 +68,8 @@ export default function UploadStudentsPage() {
       }
 
       const result = await response.json()
-      setUploadedStudents(result.students)
-      toast.success(result.message)
+      setUploadedStudents(Array.isArray(result.students) ? result.students : [])
+      toast.success(result.message || 'Students uploaded successfully!')
       
       // Redirect to students page after successful upload
       setTimeout(() => {
@@ -113,7 +78,8 @@ export default function UploadStudentsPage() {
 
     } catch (error) {
       console.error('Upload error:', error)
-      toast.error(`Failed to upload students: ${error.message}`)
+      const message = error instanceof Error ? error.message : String(error)
+      toast.error(`Failed to upload students: ${message}`)
     } finally {
       setUploading(false)
     }
@@ -213,62 +179,6 @@ export default function UploadStudentsPage() {
           </div>
         )}
       </div>
-
-      {/* Preview */}
-      {preview.length > 0 && (
-        <div className="bg-white rounded-lg shadow">
-          <div className="px-6 py-4 border-b border-gray-200">
-            <h2 className="text-lg font-semibold text-gray-900">Preview</h2>
-            <p className="text-sm text-gray-600">
-              {preview.length} students will be imported
-            </p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Name
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Email
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Student ID
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Data
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Extra Info
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {preview.map((student, index) => (
-                  <tr key={index}>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      {student.name}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {student.email}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {student.student_id || '-'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {student.data || '-'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {student.extra_info || '-'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
 
       {/* Upload Results */}
       {uploadedStudents.length > 0 && (

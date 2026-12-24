@@ -15,7 +15,7 @@
             
             try {
                 // Test basic connection
-                const response = await fetch('http://localhost:8000/health');
+                const response = await fetch('http://localhost:8025/health');
                 const data = await response.text();
                 
                 resultDiv.innerHTML = `
@@ -27,7 +27,7 @@
                 resultDiv.innerHTML = `
                     <h3>❌ Backend connection failed</h3>
                     <p><strong>Error:</strong> ${error.message}</p>
-                    <p><strong>Solution:</strong> Make sure backend is running on http://localhost:8000</p>
+                    <p><strong>Solution:</strong> Make sure backend is running on http://localhost:8025</p>
                 `;
             }
         }

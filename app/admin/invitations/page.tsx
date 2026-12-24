@@ -8,7 +8,6 @@ import {
   UsersIcon,
   ClockIcon,
   CheckCircleIcon,
-  XCircleIcon,
   MagnifyingGlassIcon
 } from '@heroicons/react/24/outline'
 
@@ -23,15 +22,29 @@ interface QuizInvitation {
   quiz_link: string
 }
 
+interface QuizSummary {
+  id: string
+  title: string
+}
+
 export default function InvitationsPage() {
   const [invitations, setInvitations] = useState<QuizInvitation[]>([])
+  const [quizzes, setQuizzes] = useState<QuizSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedQuiz, setSelectedQuiz] = useState<string>('all')
 
-  useEffect(() => {
-    fetchInvitations()
-  }, [])
+  const fetchQuizzes = async () => {
+    try {
+      const response = await fetch('/api/admin/quizzes')
+      if (response.ok) {
+        const data = await response.json()
+        setQuizzes(Array.isArray(data) ? data : [])
+      }
+    } catch (error) {
+      console.error('Error fetching quizzes:', error)
+    }
+  }
 
   const fetchInvitations = async () => {
     try {
@@ -54,11 +67,17 @@ export default function InvitationsPage() {
     }
   }
 
+  useEffect(() => {
+    fetchInvitations()
+    fetchQuizzes()
+  }, [])
+
   const filteredInvitations = invitations.filter(invitation => {
-    const matchesSearch = 
-      invitation.student_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      invitation.student_email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      invitation.quiz_title.toLowerCase().includes(searchTerm.toLowerCase())
+    const term = searchTerm.toLowerCase()
+    const matchesSearch =
+      (invitation.student_name || '').toLowerCase().includes(term) ||
+      (invitation.student_email || '').toLowerCase().includes(term) ||
+      (invitation.quiz_title || '').toLowerCase().includes(term)
     
     const matchesQuiz = selectedQuiz === 'all' || invitation.quiz_title === selectedQuiz
     
@@ -68,12 +87,23 @@ export default function InvitationsPage() {
   const uniqueQuizzes = [...new Set(invitations.map(i => i.quiz_title))]
 
   const sendNewInvitations = async () => {
+    if (quizzes.length === 0) {
+      alert('No quizzes available. Please create a quiz first.')
+      return
+    }
+    const items = quizzes
+      .map((quiz, index) => `${index + 1}. ${quiz.title}`)
+      .join('\n')
+    const choice = prompt(`Select a quiz to send invitations for:\n${items}`)
+    if (!choice) return
+    const quiz = quizzes[Number(choice) - 1]
+    if (!quiz) {
+      alert('Invalid quiz selection.')
+      return
+    }
+    const quizId = quiz.id
+
     try {
-      // For now, we'll show an alert. In a real implementation, 
-      // you'd want to show a modal to select which quiz to send invitations for
-      const quizId = prompt('Enter Quiz ID to send invitations for:')
-      if (!quizId) return
-      
       console.log(`📧 Sending invitations for quiz ${quizId}...`)
       const response = await fetch('/api/admin/invitations', {
         method: 'POST',
@@ -82,16 +112,24 @@ export default function InvitationsPage() {
         },
         body: JSON.stringify({ quiz_id: quizId }),
       })
-      
+
+      const result = await response.json().catch(() => null)
       if (response.ok) {
-        const result = await response.json()
-        console.log('✅ Invitations sent successfully:', result)
-        alert(`Successfully sent ${result.invitations_sent || 0} invitations!`)
+        if (result?.success === false) {
+          alert(result?.message || result?.detail || 'Failed to send invitations. Please try again.')
+          fetchInvitations()
+          return
+        }
+        const sent = result?.invitations_sent || 0
+        const failed = Array.isArray(result?.failed_invitations)
+          ? result.failed_invitations.length
+          : 0
+        alert(`Successfully sent ${sent} invitations!${failed ? `\n${failed} failed.` : ''}`)
         // Refresh the invitations list
         fetchInvitations()
       } else {
-        console.error('❌ Failed to send invitations:', response.status, response.statusText)
-        alert('Failed to send invitations. Please try again.')
+        console.error('❌ Failed to send invitations:', response.status, result)
+        alert(result?.detail || result?.message || 'Failed to send invitations. Please try again.')
       }
     } catch (error) {
       console.error('❌ Error sending invitations:', error)
@@ -116,8 +154,9 @@ export default function InvitationsPage() {
         // Refresh the invitations list
         fetchInvitations()
       } else {
-        console.error('❌ Failed to resend invitation:', response.status, response.statusText)
-        alert('Failed to resend invitation. Please try again.')
+        const errorData = await response.json().catch(() => null)
+        console.error('❌ Failed to resend invitation:', response.status, errorData)
+        alert(errorData?.detail || 'Failed to resend invitation. Please try again.')
       }
     } catch (error) {
       console.error('❌ Error resending invitation:', error)
@@ -259,7 +298,7 @@ export default function InvitationsPage() {
                     <div className="flex items-center">
                       <div className="h-10 w-10 rounded-full bg-primary-100 flex items-center justify-center">
                         <span className="text-primary-600 font-semibold">
-                          {invitation.student_name.split(' ').map(n => n[0]).join('')}
+                          {(invitation.student_name || '?').split(' ').filter(Boolean).map(n => n[0]).join('')}
                         </span>
                       </div>
                       <div className="ml-4">
@@ -290,7 +329,9 @@ export default function InvitationsPage() {
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {new Date(invitation.sent_at).toLocaleString()}
+                    {invitation.sent_at && !Number.isNaN(new Date(invitation.sent_at).getTime())
+                      ? new Date(invitation.sent_at).toLocaleString()
+                      : '-'}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                     <div className="flex items-center space-x-2">

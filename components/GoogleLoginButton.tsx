@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { authAPI } from '@/lib/api'
 import toast from 'react-hot-toast'
 
@@ -9,82 +9,119 @@ interface GoogleLoginButtonProps {
   onError: (error: string) => void
 }
 
+const GOOGLE_SCRIPT_SRC = 'https://accounts.google.com/gsi/client'
+
+function loadGoogleScript(): Promise<void> {
+  if (window.google?.accounts?.oauth2) {
+    return Promise.resolve()
+  }
+
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      `script[src="${GOOGLE_SCRIPT_SRC}"]`
+    )
+
+    if (existing) {
+      if (window.google?.accounts?.oauth2) {
+        resolve()
+        return
+      }
+      existing.addEventListener('load', () => resolve(), { once: true })
+      existing.addEventListener(
+        'error',
+        () => reject(new Error('Failed to load Google OAuth script')),
+        { once: true }
+      )
+      return
+    }
+
+    const script = document.createElement('script')
+    script.src = GOOGLE_SCRIPT_SRC
+    script.async = true
+    script.defer = true
+    script.onload = () => resolve()
+    script.onerror = () => reject(new Error('Failed to load Google OAuth script'))
+    document.head.appendChild(script)
+  })
+}
+
 export default function GoogleLoginButton({ onSuccess, onError }: GoogleLoginButtonProps) {
   const [loading, setLoading] = useState(false)
-  const [googleLoaded, setGoogleLoaded] = useState(false)
+
+  const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
+  const isConfigured = Boolean(clientId && clientId !== 'your_google_client_id_here')
+
+  useEffect(() => {
+    if (isConfigured) {
+      loadGoogleScript().catch(() => {
+        // Errors are reported when the user attempts to sign in
+      })
+    }
+  }, [isConfigured])
 
   const handleGoogleLogin = async () => {
     setLoading(true)
     try {
       // Check if Google Client ID is configured
-      const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
-      
-      if (!clientId || clientId === 'your_google_client_id_here') {
+      if (!isConfigured || !clientId) {
         onError('Google OAuth not configured. Please set up Google OAuth credentials in .env.local file.')
         setLoading(false)
         return
       }
 
-      // Load Google OAuth script if not already loaded
-      if (!window.google && !googleLoaded) {
-        const script = document.createElement('script')
-        script.src = 'https://accounts.google.com/gsi/client'
-        script.async = true
-        script.defer = true
-        document.head.appendChild(script)
-        
-        await new Promise((resolve, reject) => {
-          script.onload = () => {
-            setGoogleLoaded(true)
-            resolve(true)
-          }
-          script.onerror = reject
-        })
+      await loadGoogleScript()
+
+      if (!window.google?.accounts?.oauth2) {
+        throw new Error('Google OAuth is unavailable')
       }
 
-      // Wait a bit for Google to initialize
-      await new Promise(resolve => setTimeout(resolve, 100))
-
-      // Initialize Google OAuth
-      window.google.accounts.id.initialize({
+      // Request an OAuth 2.0 access token, which the backend verifies
+      // against Google's userinfo endpoint.
+      const tokenClient = window.google.accounts.oauth2.initTokenClient({
         client_id: clientId,
-        callback: handleGoogleCallback,
-        auto_select: false,
-        cancel_on_tap_outside: true
+        scope: 'openid email profile',
+        callback: async (tokenResponse: any) => {
+          try {
+            if (tokenResponse?.error) {
+              throw new Error(tokenResponse.error_description || tokenResponse.error)
+            }
+
+            const accessToken = tokenResponse?.access_token
+            if (!accessToken) {
+              throw new Error('Google did not return an access token')
+            }
+
+            const result = await authAPI.googleLogin(accessToken)
+            const { access_token } = result.data
+
+            localStorage.setItem('admin_token', access_token)
+            toast.success('Google login successful!')
+            onSuccess()
+          } catch (error: any) {
+            console.error('Google login error:', error)
+            onError(error.response?.data?.detail || error.message || 'Google login failed')
+          } finally {
+            setLoading(false)
+          }
+        },
+        error_callback: (error: any) => {
+          console.error('Google OAuth error:', error)
+          const message =
+            error?.type === 'popup_closed'
+              ? 'Google sign-in was cancelled'
+              : error?.message || 'Google login failed'
+          onError(message)
+          setLoading(false)
+        },
       })
 
-      // Trigger Google login
-      window.google.accounts.id.prompt()
+      tokenClient.requestAccessToken({ prompt: 'select_account' })
     } catch (error) {
       console.error('Google login error:', error)
-      onError('Failed to load Google OAuth. Please try again.')
-    } finally {
+      onError(error instanceof Error ? error.message : 'Failed to load Google OAuth. Please try again.')
       setLoading(false)
     }
   }
-
-  const handleGoogleCallback = async (response: any) => {
-    try {
-      console.log('Google callback response:', response)
-      
-      // Send Google token to backend
-      const result = await authAPI.googleLogin(response.credential)
-      const { access_token } = result.data
-      
-      // Store token
-      localStorage.setItem('admin_token', access_token)
-      
-      toast.success('Google login successful!')
-      onSuccess()
-    } catch (error: any) {
-      console.error('Google login error:', error)
-      onError(error.response?.data?.detail || 'Google login failed')
-    }
-  }
-
-  // Check if Google OAuth is configured
-  const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
-  const isConfigured = clientId && clientId !== 'your_google_client_id_here'
 
   if (!isConfigured) {
     return (

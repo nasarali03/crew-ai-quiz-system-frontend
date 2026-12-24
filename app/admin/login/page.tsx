@@ -11,7 +11,6 @@ import {
   ArrowRightIcon
 } from '@heroicons/react/24/outline'
 import toast from 'react-hot-toast'
-import { useAuth } from '@/lib/auth-context'
 import { authAPI } from '@/lib/api'
 import GoogleLoginButton from '@/components/GoogleLoginButton'
 

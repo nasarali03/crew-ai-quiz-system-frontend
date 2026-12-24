@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { authAPI } from '@/lib/api'
 
 export default function AdminLayout({
   children,
@@ -22,8 +23,13 @@ export default function AdminLayout({
         return
       }
       
-      // Set a default admin object for now
-      setAdmin({ name: 'Admin', email: 'admin@example.com' })
+      // Load the signed-in admin's profile
+      authAPI
+        .getMe()
+        .then((response) => setAdmin(response.data))
+        .catch(() => {
+          // The API client handles invalid/expired tokens by redirecting to login.
+        })
     }
   }, [router])
 

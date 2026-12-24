@@ -40,7 +40,7 @@ export default function AdminRegisterPage() {
     try {
       console.log('📝 Registering admin:', data.email)
       
-      const response = await authAPI.register({
+      await authAPI.register({
         name: data.name,
         email: data.email,
         password: data.password

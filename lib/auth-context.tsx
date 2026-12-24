@@ -26,16 +26,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true) // Start with true to show loading initially
   const router = useRouter()
 
-  useEffect(() => {
-    // Only run on client side and only if we have a token
-    if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('admin_token')
-      if (token) {
-        checkAuth()
-      }
-    }
-  }, [])
-
   const checkAuth = async () => {
     const token = localStorage.getItem('admin_token')
     if (!token) {
@@ -55,6 +45,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    // Only run on client side and only if we have a token
+    if (typeof window !== 'undefined') {
+      const token = localStorage.getItem('admin_token')
+      if (token) {
+        checkAuth()
+      } else {
+        setLoading(false)
+      }
+    }
+  }, [])
 
   const login = async (email: string, password: string) => {
     try {

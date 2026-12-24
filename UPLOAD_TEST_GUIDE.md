@@ -6,7 +6,7 @@ This guide helps you test the student upload functionality with Excel files cont
 
 ## Prerequisites
 
-1. **Backend Server Running**: Make sure the backend is running on `http://localhost:8000`
+1. **Backend Server Running**: Make sure the backend is running on `http://localhost:8025`
 2. **Frontend Server Running**: Make sure the frontend is running on `http://localhost:3000`
 3. **Firebase Configuration**: Ensure Firebase is properly configured in the backend
 

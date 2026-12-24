@@ -46,17 +46,12 @@ export default function QuizPage() {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0)
   const [answers, setAnswers] = useState<QuizAnswer[]>([])
   const [selectedAnswer, setSelectedAnswer] = useState<string>('')
-  const [timeLeft, setTimeLeft] = useState<number>(0)
+  const [questionDeadline, setQuestionDeadline] = useState<number>(0)
+  const [questionStartedAt, setQuestionStartedAt] = useState<number>(0)
   const [quizStarted, setQuizStarted] = useState(false)
   const [quizCompleted, setQuizCompleted] = useState(false)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
-
-  useEffect(() => {
-    if (token) {
-      fetchQuizData()
-    }
-  }, [token])
 
   const fetchQuizData = async () => {
     try {
@@ -72,7 +67,6 @@ export default function QuizPage() {
       const questionsResponse = await quizAPI.getQuestions(token)
       const questionsData = questionsResponse.data
       setQuestions(questionsData)
-      setTimeLeft(questionsData[0]?.time_limit || 60)
       console.log(`✅ Loaded ${questionsData.length} questions`)
 
     } catch (error: any) {
@@ -97,44 +91,82 @@ export default function QuizPage() {
     }
   }
 
+  useEffect(() => {
+    if (token) {
+      fetchQuizData()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
+
   const startQuiz = () => {
+    const limit = questions[currentQuestionIndex]?.time_limit || 60
+    const now = Date.now()
+    setQuestionStartedAt(now)
+    setQuestionDeadline(now + limit * 1000)
     setQuizStarted(true)
-    setTimeLeft(questions[currentQuestionIndex]?.time_limit || 60)
   }
 
   const handleAnswerSelect = (answer: string) => {
     setSelectedAnswer(answer)
   }
 
+  const handleQuestionAnswered = (answer: string) => {
+    const currentQuestion = questions[currentQuestionIndex]
+    if (!currentQuestion || !answer) return
+
+    const elapsed = questionStartedAt
+      ? Math.round((Date.now() - questionStartedAt) / 1000)
+      : 0
+    const newAnswer: QuizAnswer = {
+      question_id: currentQuestion.id,
+      answer,
+      time_spent: Math.min(currentQuestion.time_limit, Math.max(0, elapsed))
+    }
+
+    // Store one answer per question (revisiting a question replaces it)
+    setAnswers(prev => [
+      ...prev.filter(item => item.question_id !== currentQuestion.id),
+      newAnswer,
+    ])
+
+    // Move to next question
+    if (currentQuestionIndex < questions.length - 1) {
+      const nextIndex = currentQuestionIndex + 1
+      const nextQuestion = questions[nextIndex]
+      const nextLimit = nextQuestion?.time_limit || 60
+      const now = Date.now()
+      const existingNextAnswer = answers.find(
+        item => item.question_id === nextQuestion?.id
+      )?.answer
+      setCurrentQuestionIndex(nextIndex)
+      setSelectedAnswer(existingNextAnswer || '')
+      setQuestionStartedAt(now)
+      setQuestionDeadline(now + nextLimit * 1000)
+    } else {
+      // Quiz completed
+      setQuizCompleted(true)
+    }
+  }
+
   const handleNextQuestion = () => {
     if (selectedAnswer) {
-      // Save current answer
-      const currentQuestion = questions[currentQuestionIndex]
-      const newAnswer: QuizAnswer = {
-        question_id: currentQuestion.id,
-        answer: selectedAnswer,
-        time_spent: (currentQuestion.time_limit - timeLeft)
-      }
-      
-      setAnswers([...answers, newAnswer])
-      
-      // Move to next question
-      if (currentQuestionIndex < questions.length - 1) {
-        setCurrentQuestionIndex(currentQuestionIndex + 1)
-        setSelectedAnswer('')
-        setTimeLeft(questions[currentQuestionIndex + 1]?.time_limit || 60)
-      } else {
-        // Quiz completed
-        setQuizCompleted(true)
-      }
+      handleQuestionAnswered(selectedAnswer)
     }
   }
 
   const handlePreviousQuestion = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(currentQuestionIndex - 1)
-      setSelectedAnswer('')
-      setTimeLeft(questions[currentQuestionIndex - 1]?.time_limit || 60)
+      const prevIndex = currentQuestionIndex - 1
+      const prevQuestion = questions[prevIndex]
+      const prevLimit = prevQuestion?.time_limit || 60
+      const now = Date.now()
+      const existingPrevAnswer = answers.find(
+        item => item.question_id === prevQuestion?.id
+      )?.answer
+      setCurrentQuestionIndex(prevIndex)
+      setSelectedAnswer(existingPrevAnswer || '')
+      setQuestionStartedAt(now)
+      setQuestionDeadline(now + prevLimit * 1000)
     }
   }
 
@@ -146,10 +178,22 @@ export default function QuizPage() {
       // Submit using the proper API client
       const response = await quizAPI.submitAnswers(token, answers)
       const result = response.data
-      
+
+      // Persist the result for the results page (the backend has no public
+      // endpoint to retrieve a result by invitation token).
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem(
+          `quiz_result_${token}`,
+          JSON.stringify({
+            ...result,
+            answers: result.answers || [],
+          })
+        )
+      }
+
       console.log('✅ Quiz submitted successfully:', result)
       toast.success('Quiz submitted successfully!')
-      
+
       // Redirect to results page
       router.push(`/quiz/${token}/results`)
 
@@ -170,13 +214,13 @@ export default function QuizPage() {
   }
 
   const handleTimeUp = () => {
-    if (selectedAnswer) {
-      handleNextQuestion()
-    } else {
-      // Auto-select first option if no answer selected
-      setSelectedAnswer(questions[currentQuestionIndex]?.options[0] || '')
-      handleNextQuestion()
-    }
+    const currentQuestion = questions[currentQuestionIndex]
+    if (!currentQuestion) return
+
+    // Auto-submit with the selected answer, or the first option if none selected
+    const answer = selectedAnswer || currentQuestion.options[0] || ''
+    setSelectedAnswer(answer)
+    handleQuestionAnswered(answer)
   }
 
   if (loading) {
@@ -280,7 +324,8 @@ export default function QuizPage() {
               <div className="flex items-center text-sm text-gray-600">
                 <ClockIcon className="h-4 w-4 mr-1" />
                 <Countdown
-                  date={Date.now() + timeLeft * 1000}
+                  key={currentQuestionIndex}
+                  date={questionDeadline}
                   onComplete={handleTimeUp}
                   renderer={({ seconds }) => (
                     <span className="font-mono">{seconds}s</span>
