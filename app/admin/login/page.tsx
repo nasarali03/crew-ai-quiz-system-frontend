@@ -22,6 +22,7 @@ interface LoginForm {
 export default function AdminLoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [unverifiedEmail, setUnverifiedEmail] = useState('')
   const router = useRouter()
 
   const {
@@ -42,6 +43,7 @@ export default function AdminLoginPage() {
 
   const onSubmit = async (data: LoginForm) => {
     setLoading(true)
+    setUnverifiedEmail('')
     try {
       console.log('🔐 Attempting login for:', data.email)
       
@@ -68,9 +70,20 @@ export default function AdminLoginPage() {
         errorMessage = error.message
       }
       
+      if (errorMessage.startsWith('Verify your email')) setUnverifiedEmail(data.email)
       toast.error(errorMessage)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const resendVerification = async () => {
+    try {
+      const response = await authAPI.resendVerification(unverifiedEmail)
+      toast.success(response.data.message)
+      setUnverifiedEmail('')
+    } catch {
+      toast.error('Could not send the email')
     }
   }
 
@@ -175,6 +188,16 @@ export default function AdminLoginPage() {
               )}
             </button>
           </form>
+
+          {unverifiedEmail && (
+            <button
+              type="button"
+              onClick={resendVerification}
+              className="mt-4 w-full text-sm font-medium text-primary-600"
+            >
+              Resend verification email
+            </button>
+          )}
 
           {/* Divider */}
           <div className="mt-6">

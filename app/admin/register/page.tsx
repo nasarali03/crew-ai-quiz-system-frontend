@@ -47,15 +47,13 @@ export default function AdminRegisterPage() {
       })
       
       console.log('✅ Registration successful')
-      toast.success('Registration successful! Please login.')
+      toast.success('Check your email to verify your account.', { duration: 8000 })
       router.push('/admin/login')
     } catch (error: any) {
       console.error('❌ Registration error:', error)
       
       let errorMessage = 'Registration failed'
-      if (error.response?.status === 400) {
-        errorMessage = 'Email already exists or invalid data'
-      } else if (error.response?.data?.detail) {
+      if (typeof error.response?.data?.detail === 'string') {
         errorMessage = error.response.data.detail
       } else if (error.message) {
         errorMessage = error.message
@@ -76,10 +74,10 @@ export default function AdminRegisterPage() {
             <AcademicCapIcon className="h-12 w-12 text-primary-600" />
           </div>
           <h2 className="mt-6 text-3xl font-bold text-gray-900">
-            Admin Registration
+            Professor Registration
           </h2>
           <p className="mt-2 text-sm text-gray-600">
-            Create an admin account for the CrewAI Quiz System
+            An administrator approves new accounts before first sign-in
           </p>
         </div>
 
@@ -133,7 +131,8 @@ export default function AdminRegisterPage() {
                     minLength: {
                       value: 8,
                       message: 'Password must be at least 8 characters'
-                    }
+                    },
+                    maxLength: { value: 72, message: 'Password must be at most 72 characters' }
                   })}
                   type={showPassword ? 'text' : 'password'}
                   className="input-field pr-10"

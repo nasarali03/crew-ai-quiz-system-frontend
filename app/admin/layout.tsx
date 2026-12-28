@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { authAPI } from '@/lib/api'
 
 export default function AdminLayout({
@@ -13,10 +13,12 @@ export default function AdminLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [admin, setAdmin] = useState<any>(null)
   const router = useRouter()
+  // Sign-in and sign-up are for people without a token: no guard, no sidebar.
+  const isPublic = ['/admin/login', '/admin/register'].includes(usePathname())
 
   useEffect(() => {
     // Check authentication on client side
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && !isPublic) {
       const token = localStorage.getItem('admin_token')
       if (!token) {
         router.push('/admin/login')
@@ -31,7 +33,7 @@ export default function AdminLayout({
           // The API client handles invalid/expired tokens by redirecting to login.
         })
     }
-  }, [router])
+  }, [router, isPublic])
 
   const logout = () => {
     localStorage.removeItem('admin_token')
@@ -46,7 +48,12 @@ export default function AdminLayout({
     { name: 'Videos', href: '/admin/videos', icon: '🎬' },
     { name: 'Invitations', href: '/admin/invitations', icon: '📨' },
     { name: 'Settings', href: '/admin/settings', icon: '🔧' },
+    ...(admin?.is_super_admin
+      ? [{ name: 'Professors', href: '/admin/professors', icon: '🧑‍🏫' }]
+      : []),
   ]
+
+  if (isPublic) return <>{children}</>
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
