@@ -1,5 +1,6 @@
 'use client'
 
+import { adminFetch } from '@/lib/admin-fetch'
 import { useState, useEffect } from 'react'
 
 interface QuizResult {
@@ -25,7 +26,7 @@ export default function ResultsPage() {
     try {
       setLoading(true)
       console.log('🔍 Fetching quiz results...')
-      const response = await fetch('/api/admin/results')
+      const response = await adminFetch('/api/admin/results')
       if (response.ok) {
         const data = await response.json()
         console.log(`✅ Retrieved ${data.length} quiz results`)

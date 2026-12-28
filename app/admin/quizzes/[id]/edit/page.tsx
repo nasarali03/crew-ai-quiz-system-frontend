@@ -1,5 +1,6 @@
 'use client'
 
+import { adminFetch } from '@/lib/admin-fetch'
 import { useState, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
@@ -67,7 +68,7 @@ export default function EditQuizPage() {
   const fetchQuiz = async () => {
     try {
       setLoading(true)
-      const response = await fetch(`/api/admin/quizzes/${quizId}`)
+      const response = await adminFetch(`/api/admin/quizzes/${quizId}`)
       if (response.ok) {
         const data = await response.json()
         setQuiz(data)
@@ -98,7 +99,7 @@ export default function EditQuizPage() {
     try {
       console.log('Updating quiz with data:', data)
       
-      const response = await fetch(`/api/admin/quizzes/${quizId}`, {
+      const response = await adminFetch(`/api/admin/quizzes/${quizId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json'

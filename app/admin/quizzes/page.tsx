@@ -1,5 +1,6 @@
 'use client'
 
+import { adminFetch } from '@/lib/admin-fetch'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 
@@ -26,7 +27,7 @@ export default function QuizzesPage() {
   const fetchQuizzes = async () => {
     try {
       setLoading(true)
-      const response = await fetch('/api/admin/quizzes')
+      const response = await adminFetch('/api/admin/quizzes')
       if (response.ok) {
         const data = await response.json()
         setQuizzes(data)

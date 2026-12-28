@@ -1,5 +1,6 @@
 'use client'
 
+import { adminFetch } from '@/lib/admin-fetch'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { adminAPI, authAPI } from '@/lib/api'
@@ -55,7 +56,7 @@ export default function AdminDashboard() {
       const quizzes = quizzesResponse.data || []
       
       // Fetch video submissions
-      const videosResponse = await fetch('/api/video/submissions')
+      const videosResponse = await adminFetch('/api/video/submissions')
       const videos = videosResponse.ok ? await videosResponse.json() : []
       const videoList = Array.isArray(videos) ? videos : []
       

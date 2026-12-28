@@ -1,5 +1,6 @@
 'use client'
 
+import { adminFetch } from '@/lib/admin-fetch'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 
@@ -34,8 +35,8 @@ export default function StudentsPage() {
     try {
       setLoading(true)
       const [studentsResponse, resultsResponse] = await Promise.all([
-        fetch('/api/admin/students'),
-        fetch('/api/admin/results'),
+        adminFetch('/api/admin/students'),
+        adminFetch('/api/admin/results'),
       ])
 
       if (!studentsResponse.ok) {

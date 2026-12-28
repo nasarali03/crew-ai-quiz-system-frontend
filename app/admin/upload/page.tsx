@@ -1,5 +1,6 @@
 'use client'
 
+import { adminFetch } from '@/lib/admin-fetch'
 import { useState, useCallback } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { useRouter } from 'next/navigation'
@@ -50,7 +51,7 @@ export default function UploadStudentsPage() {
       const formData = new FormData()
       formData.append('file', file)
 
-      const response = await fetch('/api/admin/upload-students', {
+      const response = await adminFetch('/api/admin/upload-students', {
         method: 'POST',
         body: formData
       })

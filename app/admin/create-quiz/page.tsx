@@ -1,5 +1,6 @@
 'use client'
 
+import { adminFetch } from '@/lib/admin-fetch'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
@@ -44,7 +45,7 @@ export default function CreateQuizPage() {
     setCreating(true)
     try {
       // Create quiz
-      const quizResponse = await fetch('/api/admin/create-quiz', {
+      const quizResponse = await adminFetch('/api/admin/create-quiz', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -62,7 +63,7 @@ export default function CreateQuizPage() {
 
       // Generate questions
       setGeneratingQuestions(true)
-      const questionsResponse = await fetch(`/api/admin/quiz/${quiz.id}/generate-questions`, {
+      const questionsResponse = await adminFetch(`/api/admin/quiz/${quiz.id}/generate-questions`, {
         method: 'POST'
       })
       const questionsResult = await questionsResponse.json().catch(() => null)

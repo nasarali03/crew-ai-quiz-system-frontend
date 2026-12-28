@@ -1,5 +1,6 @@
 'use client'
 
+import { adminFetch } from '@/lib/admin-fetch'
 import { useState, useEffect } from 'react'
 import toast from 'react-hot-toast'
 import { 
@@ -65,7 +66,7 @@ export default function VideosPage() {
   const fetchSubmissions = async () => {
     try {
       setLoading(true)
-      const response = await fetch('/api/video/submissions')
+      const response = await adminFetch('/api/video/submissions')
       if (response.ok) {
         const data = await response.json()
         const mapped: VideoSubmission[] = Array.isArray(data)
@@ -83,7 +84,7 @@ export default function VideosPage() {
           mapped.map(async (submission) => {
             if (!submission.is_processed) return submission
             try {
-              const transcriptResponse = await fetch(
+              const transcriptResponse = await adminFetch(
                 `/api/video/submission/${encodeURIComponent(submission.id)}/transcript`
               )
               if (transcriptResponse.ok) {
@@ -117,7 +118,7 @@ export default function VideosPage() {
   const handleProcessVideos = async () => {
     setProcessing(true)
     try {
-      const response = await fetch('/api/video/process-videos', {
+      const response = await adminFetch('/api/video/process-videos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: '{}',
@@ -139,7 +140,7 @@ export default function VideosPage() {
   const fetchRankings = async () => {
     setRankingLoading(true)
     try {
-      const response = await fetch('/api/video/rankings')
+      const response = await adminFetch('/api/video/rankings')
       const result = await response.json().catch(() => null)
       if (!response.ok) {
         throw new Error(result?.detail || 'Failed to load rankings')
@@ -162,7 +163,7 @@ export default function VideosPage() {
   const handleFinalRanking = async () => {
     setFinalizingRanking(true)
     try {
-      const response = await fetch('/api/video/final-ranking', {
+      const response = await adminFetch('/api/video/final-ranking', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: '{}',

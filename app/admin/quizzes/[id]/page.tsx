@@ -1,5 +1,6 @@
 'use client'
 
+import { adminFetch } from '@/lib/admin-fetch'
 import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -64,7 +65,7 @@ export default function QuizDetailPage() {
       setLoading(true)
       
       // Fetch quiz details
-      const quizResponse = await fetch(`/api/admin/quizzes/${quizId}`)
+      const quizResponse = await adminFetch(`/api/admin/quizzes/${quizId}`)
       if (quizResponse.ok) {
         const quizData = await quizResponse.json()
         setQuiz(quizData)
@@ -75,7 +76,7 @@ export default function QuizDetailPage() {
       
       // Fetch quiz results (optional - don't fail if no results exist)
       try {
-        const resultsResponse = await fetch(`/api/admin/quiz/${quizId}/results`)
+        const resultsResponse = await adminFetch(`/api/admin/quiz/${quizId}/results`)
         if (resultsResponse.ok) {
           const resultsData = await resultsResponse.json()
           setResults(
@@ -132,7 +133,7 @@ export default function QuizDetailPage() {
     if (!quiz) return
     
     try {
-      const response = await fetch(`/api/admin/quizzes/${quizId}`, {
+      const response = await adminFetch(`/api/admin/quizzes/${quizId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json'
@@ -168,7 +169,7 @@ export default function QuizDetailPage() {
     try {
       console.log(`📧 Sending invitations for quiz ${quizId}...`)
       
-      const response = await fetch('/api/admin/invitations', {
+      const response = await adminFetch('/api/admin/invitations', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -239,7 +240,7 @@ export default function QuizDetailPage() {
     try {
       setQuestionsLoading(true)
       // Use full questions endpoint to get questions with answers for admin review
-      const response = await fetch(`/api/admin/quiz/${quizId}/questions`)
+      const response = await adminFetch(`/api/admin/quiz/${quizId}/questions`)
       if (response.ok) {
         const questionsData = await response.json()
         setQuestions(questionsData)
@@ -259,7 +260,7 @@ export default function QuizDetailPage() {
     if (!quiz) return
     
     try {
-      const response = await fetch(`/api/admin/quiz/${quizId}/generate-questions`, {
+      const response = await adminFetch(`/api/admin/quiz/${quizId}/generate-questions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'

@@ -1,5 +1,6 @@
 'use client'
 
+import { adminFetch } from '@/lib/admin-fetch'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { 
@@ -36,7 +37,7 @@ export default function InvitationsPage() {
 
   const fetchQuizzes = async () => {
     try {
-      const response = await fetch('/api/admin/quizzes')
+      const response = await adminFetch('/api/admin/quizzes')
       if (response.ok) {
         const data = await response.json()
         setQuizzes(Array.isArray(data) ? data : [])
@@ -50,7 +51,7 @@ export default function InvitationsPage() {
     try {
       setLoading(true)
       console.log('🔍 Fetching invitations...')
-      const response = await fetch('/api/admin/invitations')
+      const response = await adminFetch('/api/admin/invitations')
       if (response.ok) {
         const data = await response.json()
         console.log(`✅ Retrieved ${data.length} invitations`)
@@ -105,7 +106,7 @@ export default function InvitationsPage() {
 
     try {
       console.log(`📧 Sending invitations for quiz ${quizId}...`)
-      const response = await fetch('/api/admin/invitations', {
+      const response = await adminFetch('/api/admin/invitations', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -140,7 +141,7 @@ export default function InvitationsPage() {
   const resendInvitation = async (invitationId: string) => {
     try {
       console.log(`📧 Resending invitation ${invitationId}...`)
-      const response = await fetch(`/api/admin/invitations/${invitationId}/resend`, {
+      const response = await adminFetch(`/api/admin/invitations/${invitationId}/resend`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
