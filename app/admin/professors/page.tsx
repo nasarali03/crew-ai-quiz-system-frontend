@@ -1,5 +1,6 @@
 'use client'
 
+import { Badge, EmptyState, PageHeader, Spinner } from '@/components/ui'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { superAPI } from '@/lib/api'
@@ -37,49 +38,48 @@ export default function ProfessorsPage() {
     }
   }
 
-  if (error) return <p className="text-red-600">{error}</p>
-  if (!professors) return <p className="text-gray-600">Loading...</p>
+  if (error) return <EmptyState title="Can't show professors">{error}</EmptyState>
+  if (!professors) return <Spinner />
 
   // Waiting for a decision first.
   const sorted = [...professors].sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'))
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold text-gray-900">Professors</h1>
+      <PageHeader title="Professors" description="Approve who can use the system. Suspending signs them out at once." />
       {sorted.length === 0 ? (
-        <p className="text-gray-600">No professors have signed up yet.</p>
+        <EmptyState title="No sign-ups yet">New professor accounts appear here for approval.</EmptyState>
       ) : (
-        <ul className="bg-white rounded-lg shadow divide-y divide-gray-200">
-          {sorted.map((professor) => (
-            <li key={professor.id} className="flex flex-wrap items-center gap-3 px-6 py-4">
-              <div className="flex-1 min-w-48">
-                <p className="font-medium text-gray-900">{professor.name}</p>
-                <p className="text-sm text-gray-500">{professor.email}</p>
-              </div>
-              <span className="text-sm text-gray-600">
-                {professor.email_verified ? professor.status : 'email not verified'}
-              </span>
-              {professor.status !== 'approved' && (
-                <button
-                  onClick={() => decide(professor.id, 'approve')}
-                  disabled={!professor.email_verified || busyId === professor.id}
-                  className="btn-primary disabled:opacity-50"
-                >
-                  Approve
-                </button>
-              )}
-              {professor.status !== 'rejected' && (
-                <button
-                  onClick={() => decide(professor.id, 'reject')}
-                  disabled={busyId === professor.id}
-                  className="btn-secondary disabled:opacity-50"
-                >
-                  {professor.status === 'approved' ? 'Suspend' : 'Reject'}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Professor</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              {sorted.map((professor) => (
+                <tr key={professor.id}>
+                  <td><p className="font-bold">{professor.name}</p><p className="text-muted">{professor.email}</p></td>
+                  <td>
+                    {!professor.email_verified ? <Badge>Email not verified</Badge>
+                      : professor.status === 'approved' ? <Badge tone="pass">Approved</Badge>
+                      : professor.status === 'pending' ? <Badge tone="wait">Waiting for you</Badge>
+                      : <Badge tone="fail">Not approved</Badge>}
+                  </td>
+                  <td>
+                    <div className="flex justify-end gap-2">
+                      {professor.status !== 'approved' && (
+                        <button onClick={() => decide(professor.id, 'approve')} disabled={!professor.email_verified || busyId === professor.id} className="btn-primary">Approve</button>
+                      )}
+                      {professor.status !== 'rejected' && (
+                        <button onClick={() => decide(professor.id, 'reject')} disabled={busyId === professor.id} className="btn-danger">
+                          {professor.status === 'approved' ? 'Suspend' : 'Reject'}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   )

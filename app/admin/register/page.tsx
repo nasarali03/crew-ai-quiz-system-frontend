@@ -1,15 +1,11 @@
 'use client'
 
+import { Sheet } from '@/components/ui'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import Link from 'next/link'
-import { 
-  AcademicCapIcon,
-  EyeIcon,
-  EyeSlashIcon,
-  ArrowRightIcon
-} from '@heroicons/react/24/outline'
+import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline'
 import toast from 'react-hot-toast'
 import { authAPI } from '@/lib/api'
 
@@ -65,157 +61,58 @@ export default function AdminRegisterPage() {
     }
   }
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-primary-50 to-secondary-50 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
-        {/* Header */}
-        <div className="text-center">
-          <div className="flex justify-center">
-            <AcademicCapIcon className="h-12 w-12 text-primary-600" />
-          </div>
-          <h2 className="mt-6 text-3xl font-bold text-gray-900">
-            Professor Registration
-          </h2>
-          <p className="mt-2 text-sm text-gray-600">
-            An administrator approves new accounts before first sign-in
-          </p>
-        </div>
-
-        {/* Registration Form */}
-        <div className="bg-white rounded-lg shadow-md p-8">
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Full Name
-              </label>
-              <input
-                {...register('name', { required: 'Name is required' })}
-                type="text"
-                className="input-field"
-                placeholder="Enter your full name"
-              />
-              {errors.name && (
-                <p className="mt-1 text-sm text-red-600">{errors.name.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Email Address
-              </label>
-              <input
-                {...register('email', { 
-                  required: 'Email is required',
-                  pattern: {
-                    value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
-                    message: 'Invalid email address'
-                  }
-                })}
-                type="email"
-                className="input-field"
-                placeholder="admin@example.com"
-              />
-              {errors.email && (
-                <p className="mt-1 text-sm text-red-600">{errors.email.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  {...register('password', { 
-                    required: 'Password is required',
-                    minLength: {
-                      value: 8,
-                      message: 'Password must be at least 8 characters'
-                    },
-                    maxLength: { value: 72, message: 'Password must be at most 72 characters' }
-                  })}
-                  type={showPassword ? 'text' : 'password'}
-                  className="input-field pr-10"
-                  placeholder="Enter your password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                >
-                  {showPassword ? (
-                    <EyeSlashIcon className="h-5 w-5 text-gray-400" />
-                  ) : (
-                    <EyeIcon className="h-5 w-5 text-gray-400" />
-                  )}
-                </button>
-              </div>
-              {errors.password && (
-                <p className="mt-1 text-sm text-red-600">{errors.password.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Confirm Password
-              </label>
-              <div className="relative">
-                <input
-                  {...register('confirmPassword', { 
-                    required: 'Please confirm your password',
-                    validate: value => value === password || 'Passwords do not match'
-                  })}
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  className="input-field pr-10"
-                  placeholder="Confirm your password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                >
-                  {showConfirmPassword ? (
-                    <EyeSlashIcon className="h-5 w-5 text-gray-400" />
-                  ) : (
-                    <EyeIcon className="h-5 w-5 text-gray-400" />
-                  )}
-                </button>
-              </div>
-              {errors.confirmPassword && (
-                <p className="mt-1 text-sm text-red-600">{errors.confirmPassword.message}</p>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
-            >
-              {loading ? (
-                <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                  Creating Account...
-                </>
-              ) : (
-                <>
-                  Create Account
-                  <ArrowRightIcon className="h-4 w-4 ml-2" />
-                </>
-              )}
-            </button>
-          </form>
-        </div>
-
-        {/* Footer */}
-        <div className="text-center">
-          <p className="text-sm text-gray-600">
-            Already have an account?{' '}
-            <Link href="/admin/login" className="font-medium text-primary-600 hover:text-primary-500">
-              Sign in here
-            </Link>
-          </p>
-        </div>
+  const passwordField = (id: 'password' | 'confirmPassword', label: string, visible: boolean, toggle: () => void, rules: object) => (
+    <div>
+      <label className="label" htmlFor={id}>{label}</label>
+      <div className="relative">
+        <input id={id} type={visible ? 'text' : 'password'} autoComplete="new-password" className="input-field pr-11" {...register(id, rules)} />
+        <button type="button" onClick={toggle} aria-label={visible ? 'Hide password' : 'Show password'} className="absolute inset-y-0 right-0 px-3 text-muted">
+          {visible ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
+        </button>
       </div>
+      {errors[id] && <p className="error-text">{errors[id]?.message}</p>}
     </div>
+  )
+
+  return (
+    <Sheet
+      title="Create a professor account"
+      description="Verify your email, then an administrator approves the account."
+      footer={<>Already have an account? <Link href="/admin/login" className="link">Sign in</Link></>}
+    >
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+        <div>
+          <label className="label" htmlFor="name">Full name</label>
+          <input id="name" autoComplete="name" className="input-field" {...register('name', { required: 'Enter your name' })} />
+          {errors.name && <p className="error-text">{errors.name.message}</p>}
+        </div>
+        <div>
+          <label className="label" htmlFor="email">Email</label>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            className="input-field"
+            {...register('email', {
+              required: 'Enter your email',
+              pattern: { value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i, message: 'Enter a valid email address' },
+            })}
+          />
+          {errors.email && <p className="error-text">{errors.email.message}</p>}
+        </div>
+        {passwordField('password', 'Password (8 characters or more)', showPassword, () => setShowPassword(!showPassword), {
+          required: 'Choose a password',
+          minLength: { value: 8, message: 'Use at least 8 characters' },
+          maxLength: { value: 72, message: 'Use 72 characters or fewer' },
+        })}
+        {passwordField('confirmPassword', 'Repeat password', showConfirmPassword, () => setShowConfirmPassword(!showConfirmPassword), {
+          required: 'Repeat your password',
+          validate: (value: string) => value === password || 'The passwords do not match',
+        })}
+        <button type="submit" disabled={loading} className="btn-primary w-full">
+          {loading ? 'Creating account…' : 'Create account'}
+        </button>
+      </form>
+    </Sheet>
   )
 }

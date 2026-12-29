@@ -1,5 +1,6 @@
 'use client'
 
+import { Sheet } from '@/components/ui'
 import { FormEvent, Suspense, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -32,40 +33,25 @@ function VerifyEmailForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="bg-white rounded-lg shadow-md p-8 space-y-6">
+    <form onSubmit={onSubmit} className="space-y-5">
       <div>
-        <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
-          Enter the password you signed up with
-        </label>
-        <input
-          id="password"
-          type="password"
-          required
-          autoComplete="current-password"
-          className="input-field"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
+        <label htmlFor="password" className="label">Password you signed up with</label>
+        <input id="password" type="password" required autoComplete="current-password" className="input-field" value={password} onChange={(event) => setPassword(event.target.value)} />
+        {!token && <p className="error-text">This link is incomplete. Open it again from your email.</p>}
       </div>
-      <button type="submit" disabled={loading || !token} className="btn-primary w-full disabled:opacity-50">
-        {loading ? 'Verifying...' : 'Verify email'}
+      <button type="submit" disabled={loading || !token} className="btn-primary w-full">
+        {loading ? 'Verifying…' : 'Verify email'}
       </button>
-      <p className="text-center text-sm text-gray-600">
-        <Link href="/admin/login" className="font-medium text-primary-600">Back to sign in</Link>
-      </p>
     </form>
   )
 }
 
 export default function VerifyEmailPage() {
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-      <div className="max-w-md w-full space-y-6">
-        <h1 className="text-3xl font-bold text-gray-900 text-center">Verify your email</h1>
-        <Suspense>
-          <VerifyEmailForm />
-        </Suspense>
-      </div>
-    </div>
+    <Sheet title="Verify your email" footer={<Link href="/admin/login" className="link">Back to sign in</Link>}>
+      <Suspense>
+        <VerifyEmailForm />
+      </Suspense>
+    </Sheet>
   )
 }
