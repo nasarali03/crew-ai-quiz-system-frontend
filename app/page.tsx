@@ -1,269 +1,66 @@
 'use client'
 
-import { useState } from 'react'
+import { FormEvent, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
 export default function HomePage() {
-  const [activeTab, setActiveTab] = useState<'admin' | 'student'>('admin')
+  const router = useRouter()
+  const [code, setCode] = useState('')
+
+  const openQuiz = (event: FormEvent) => {
+    event.preventDefault()
+    // Accept either the code or the whole link from the email.
+    const token = code.trim().replace(/\/+$/, '').split('/').pop()
+    if (token) router.push(`/quiz/${encodeURIComponent(token)}`)
+  }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200">
-      {/* Header */}
-      <header className="glass-card sticky top-0 z-50 border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center py-6">
-            <div className="flex items-center animate-fadeInUp">
-              <div className="h-10 w-10 gradient-primary rounded-xl flex items-center justify-center shadow-glow">
-                <span className="text-white font-bold text-xl">🎓</span>
-              </div>
-              <h1 className="ml-3 text-3xl font-bold text-gradient">
-                CrewAI Quiz System
-              </h1>
-            </div>
-            <div className="flex space-x-3 animate-slideInRight">
-              <button
-                onClick={() => setActiveTab('admin')}
-                className={`px-6 py-3 rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 ${
-                  activeTab === 'admin'
-                    ? 'bg-gray-800 text-white shadow-lg'
-                    : 'bg-white/80 text-gray-700 hover:bg-white hover:shadow-md'
-                }`}
-              >
-                Admin Portal
-              </button>
-              <button
-                onClick={() => setActiveTab('student')}
-                className={`px-6 py-3 rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 ${
-                  activeTab === 'student'
-                    ? 'bg-gray-800 text-white shadow-lg'
-                    : 'bg-white/80 text-gray-700 hover:bg-white hover:shadow-md'
-                }`}
-              >
-                Student Portal
-              </button>
-            </div>
-          </div>
-        </div>
+    <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-4">
+      <header className="flex items-center justify-between border-b-2 border-ink py-4">
+        <span className="flex items-center gap-2 font-display text-lg font-bold">
+          <span className="bubble bubble-filled">Q</span> Quiz System
+        </span>
+        <Link href="/admin/login" className="link">Professor sign in</Link>
       </header>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        {activeTab === 'admin' ? (
-          <AdminPortal />
-        ) : (
-          <StudentPortal />
-        )}
+      <main className="grid flex-1 items-center gap-12 py-12 md:grid-cols-[1.2fr_1fr]">
+        <div>
+          <h1 className="text-4xl sm:text-5xl">Ready for your quiz?</h1>
+          <p className="mt-4 max-w-md text-lg text-muted">
+            Open the link in your invitation email, or paste it here.
+          </p>
+          <form onSubmit={openQuiz} className="mt-6 flex max-w-md flex-wrap gap-2">
+            <input
+              aria-label="Invitation link or code"
+              className="input-field flex-1"
+              placeholder="Invitation link or code"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+            />
+            <button type="submit" disabled={!code.trim()} className="btn-primary">Open quiz</button>
+          </form>
+          <p className="mt-6 text-muted">
+            Finished a quiz and been asked for a video? <Link href="/video-submit" className="link">Submit your video</Link>
+          </p>
+        </div>
+
+        {/* Decorative answer sheet */}
+        <div aria-hidden="true" className="panel hidden rotate-1 space-y-4 border-t-4 border-t-ink p-8 md:block">
+          {[1, 2, 0, 3, 1].map((picked, row) => (
+            <div key={row} className="flex items-center gap-4">
+              <span className="num w-5 font-bold">{row + 1}</span>
+              {['A', 'B', 'C', 'D'].map((letter, i) => (
+                <span key={letter} className={`bubble ${i === picked ? 'bubble-filled' : ''}`}>{letter}</span>
+              ))}
+            </div>
+          ))}
+        </div>
       </main>
+
+      <footer className="border-t border-line py-6 text-sm text-muted">
+        Teaching a class? <Link href="/admin/register" className="link">Create a professor account</Link>
+      </footer>
     </div>
   )
-}
-
-function AdminPortal() {
-  return (
-    <div className="space-y-12 animate-fadeInUp">
-      <div className="text-center">
-        <h2 className="text-5xl font-bold text-gradient mb-6">
-          Admin Dashboard
-        </h2>
-        <p className="text-xl text-gray-600 max-w-3xl mx-auto leading-relaxed">
-          Manage quizzes, students, and monitor results with automated CrewAI agents
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        <AdminCard
-          icon="👨‍🎓"
-          title="Student Management"
-          description="Upload student lists and manage participants"
-          href="/admin/students"
-          color="blue"
-        />
-        <AdminCard
-          icon="🧠"
-          title="Quiz Creation"
-          description="Create quizzes with AI-generated questions"
-          href="/admin/quizzes"
-          color="green"
-        />
-        <AdminCard
-          icon="📈"
-          title="Results & Analytics"
-          description="View quiz results and student performance"
-          href="/admin/results"
-          color="purple"
-        />
-        <AdminCard
-          icon="📨"
-          title="Quiz Invitations"
-          description="Send personalized quiz invitations"
-          href="/admin/invitations"
-          color="orange"
-        />
-        <AdminCard
-          icon="🎬"
-          title="Video Evaluation"
-          description="Monitor video submissions and evaluations"
-          href="/admin/videos"
-          color="red"
-        />
-        <AdminCard
-          icon="🔧"
-          title="System Settings"
-          description="Configure agents and system preferences"
-          href="/admin/settings"
-          color="gray"
-        />
-      </div>
-
-      <div className="bg-white rounded-lg shadow-md p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">
-          Quick Actions
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Link
-            href="/admin/upload"
-            className="btn-primary text-center py-3"
-          >
-            Upload Student List
-          </Link>
-          <Link
-            href="/admin/create-quiz"
-            className="btn-secondary text-center py-3"
-          >
-            Create New Quiz
-          </Link>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function StudentPortal() {
-  const router = useRouter()
-  const [token, setToken] = useState('')
-
-  const handleAccessQuiz = (event: React.FormEvent) => {
-    event.preventDefault()
-    const trimmed = token.trim()
-    if (!trimmed) return
-    router.push(`/quiz/${encodeURIComponent(trimmed)}`)
-  }
-
-  return (
-    <div className="space-y-8">
-      <div className="text-center">
-        <h2 className="text-3xl font-bold text-gray-900 mb-4">
-          Student Portal
-        </h2>
-        <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-          Take quizzes and submit videos for evaluation
-        </p>
-      </div>
-
-      <div className="max-w-md mx-auto">
-        <div className="card">
-          <div className="card-header">
-            <h3 className="text-lg font-semibold text-gray-900">
-              Access Your Quiz
-            </h3>
-          </div>
-          <div className="card-body">
-            <p className="text-gray-600 mb-4">
-              Enter your quiz token to access your assigned quiz
-            </p>
-            <form onSubmit={handleAccessQuiz} className="space-y-4">
-              <input
-                type="text"
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                placeholder="Enter quiz token"
-                className="input-field"
-              />
-              <button type="submit" disabled={!token.trim()} className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed">
-                Access Quiz
-              </button>
-            </form>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
-        <StudentCard
-          icon="✏️"
-          title="Take Quiz"
-          description="Complete your assigned quiz with timed questions"
-        />
-        <StudentCard
-          icon="🎤"
-          title="Submit Video"
-          description="Submit your video response for evaluation"
-          href="/video-submit"
-        />
-      </div>
-    </div>
-  )
-}
-
-function AdminCard({ icon, title, description, href }: {
-  icon: string
-  title: string
-  description: string
-  href: string
-  color: string
-}) {
-  return (
-    <Link href={href} className="card hover-lift group">
-      <div className="card-body">
-        <div className="flex items-center mb-6">
-          <div className="p-4 bg-gray-100 rounded-2xl shadow-lg group-hover:shadow-xl transition-all duration-300 group-hover:bg-indigo-50">
-            <span className="text-3xl icon-mono group-hover:icon-primary">{icon}</span>
-          </div>
-          <h3 className="ml-4 text-xl font-bold text-gray-900 group-hover:text-indigo-600 transition-colors">
-            {title}
-          </h3>
-        </div>
-        <p className="text-gray-600 leading-relaxed">
-          {description}
-        </p>
-        <div className="mt-4 flex items-center text-gray-600 font-semibold group-hover:text-gray-800 transition-colors">
-          <span>Get Started</span>
-          <span className="ml-2 transform group-hover:translate-x-1 transition-transform">→</span>
-        </div>
-      </div>
-    </Link>
-  )
-}
-
-function StudentCard({ icon, title, description, href }: {
-  icon: string
-  title: string
-  description: string
-  href?: string
-}) {
-  const content = (
-    <div className="card-body">
-      <div className="flex items-center mb-4">
-        <div className="p-3 bg-gray-100 rounded-lg group-hover:bg-indigo-50 transition-colors">
-          <span className="text-2xl icon-mono group-hover:icon-primary">{icon}</span>
-        </div>
-        <h3 className="ml-3 text-lg font-semibold text-gray-900 group-hover:text-gray-700 transition-colors">
-          {title}
-        </h3>
-      </div>
-      <p className="text-gray-600">
-        {description}
-      </p>
-    </div>
-  )
-
-  if (href) {
-    return (
-      <Link href={href} className="card hover-lift group">
-        {content}
-      </Link>
-    )
-  }
-
-  return <div className="card hover-lift group">{content}</div>
 }

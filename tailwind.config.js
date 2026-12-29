@@ -1,42 +1,27 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: [
-    "./pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./app/**/*.{js,ts,jsx,tsx,mdx}",
-  ],
+  content: ['./components/**/*.{ts,tsx}', './app/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
+        paper: '#F2F4F7',
+        ink: '#1B2340',
+        muted: '#565E77',
+        line: '#D8DCE6',
+        mark: '#FFD54A',
+        pass: { DEFAULT: '#17704A', soft: '#E3F3EB' },
+        fail: { DEFAULT: '#B3261E', soft: '#FBE9E7' },
+        wait: { DEFAULT: '#7A5200', soft: '#FFF2CC' },
         primary: {
-          50: "#eff6ff",
-          100: "#dbeafe",
-          200: "#bfdbfe",
-          300: "#93c5fd",
-          400: "#60a5fa",
-          500: "#3b82f6",
-          600: "#2563eb",
-          700: "#1d4ed8",
-          800: "#1e40af",
-          900: "#1e3a8a",
-        },
-        secondary: {
-          50: "#f8fafc",
-          100: "#f1f5f9",
-          200: "#e2e8f0",
-          300: "#cbd5e1",
-          400: "#94a3b8",
-          500: "#64748b",
-          600: "#475569",
-          700: "#334155",
-          800: "#1e293b",
-          900: "#0f172a",
+          50: '#EEF0FC', 100: '#DDE1F9', 200: '#BCC3F2', 300: '#929DE8', 400: '#6674D9',
+          500: '#4556CE', 600: '#2F45C5', 700: '#2637A0', 800: '#202E7E', 900: '#1B2660',
         },
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
+        sans: ['var(--font-body)', 'system-ui', 'sans-serif'],
+        display: ['var(--font-display)', 'system-ui', 'sans-serif'],
       },
     },
   },
   plugins: [],
-};
+}

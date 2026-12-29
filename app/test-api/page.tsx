@@ -18,9 +18,11 @@ export default function TestAPIPage() {
 
   const testEndpoint = async (endpoint: string, method: string = 'GET', body?: any): Promise<TestResult> => {
     try {
+      const token = localStorage.getItem('admin_token')
       const response = await fetch(`${API_BASE_URL}${endpoint}`, {
         method,
         headers: {
+          ...(token && { Authorization: `Bearer ${token}` }),
           'Content-Type': 'application/json',
         },
         body: body ? JSON.stringify(body) : undefined,

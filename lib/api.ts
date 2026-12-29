@@ -30,7 +30,8 @@ api.interceptors.response.use(
     const isAuthAttempt =
       requestUrl.includes('/api/auth/login') ||
       requestUrl.includes('/api/auth/register') ||
-      requestUrl.includes('/api/auth/google')
+      requestUrl.includes('/api/auth/google') ||
+      requestUrl.includes('/api/auth/verify-email')
 
     if (error.response?.status === 401 && !isAuthAttempt) {
       // Unauthorized - redirect to login
@@ -63,8 +64,22 @@ export const authAPI = {
 
   getMe: () => api.get('/api/auth/me'),
 
+  verifyEmail: (token: string, password: string) =>
+    api.post('/api/auth/verify-email', { token, password }),
+
+  resendVerification: (email: string) =>
+    api.post('/api/auth/resend-verification', { email }),
+
   googleLogin: (googleToken: string) => 
     api.post('/api/auth/google', { google_token: googleToken }),
+}
+
+// Super admin API
+export const superAPI = {
+  listProfessors: () => api.get('/api/super/professors'),
+
+  decide: (id: string, decision: 'approve' | 'reject') =>
+    api.post(`/api/super/professors/${id}/${decision}`),
 }
 
 // Admin API

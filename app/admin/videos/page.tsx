@@ -1,18 +1,10 @@
 'use client'
 
+import { Badge, EmptyState, Figures, Modal, PageHeader, SearchInput, Spinner, Tabs, scoreTone } from '@/components/ui'
+import { adminFetch } from '@/lib/admin-fetch'
 import { useState, useEffect } from 'react'
 import toast from 'react-hot-toast'
-import { 
-  VideoCameraIcon, 
-  PlayIcon,
-  ClockIcon,
-  ChartBarIcon,
-  EyeIcon,
-  MagnifyingGlassIcon,
-  FunnelIcon,
-  XMarkIcon,
-  TrophyIcon
-} from '@heroicons/react/24/outline'
+
 
 interface VideoTranscript {
   id: string
@@ -65,7 +57,7 @@ export default function VideosPage() {
   const fetchSubmissions = async () => {
     try {
       setLoading(true)
-      const response = await fetch('/api/video/submissions')
+      const response = await adminFetch('/api/video/submissions')
       if (response.ok) {
         const data = await response.json()
         const mapped: VideoSubmission[] = Array.isArray(data)
@@ -83,7 +75,7 @@ export default function VideosPage() {
           mapped.map(async (submission) => {
             if (!submission.is_processed) return submission
             try {
-              const transcriptResponse = await fetch(
+              const transcriptResponse = await adminFetch(
                 `/api/video/submission/${encodeURIComponent(submission.id)}/transcript`
               )
               if (transcriptResponse.ok) {
@@ -117,7 +109,7 @@ export default function VideosPage() {
   const handleProcessVideos = async () => {
     setProcessing(true)
     try {
-      const response = await fetch('/api/video/process-videos', {
+      const response = await adminFetch('/api/video/process-videos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: '{}',
@@ -139,7 +131,7 @@ export default function VideosPage() {
   const fetchRankings = async () => {
     setRankingLoading(true)
     try {
-      const response = await fetch('/api/video/rankings')
+      const response = await adminFetch('/api/video/rankings')
       const result = await response.json().catch(() => null)
       if (!response.ok) {
         throw new Error(result?.detail || 'Failed to load rankings')
@@ -162,7 +154,7 @@ export default function VideosPage() {
   const handleFinalRanking = async () => {
     setFinalizingRanking(true)
     try {
-      const response = await fetch('/api/video/final-ranking', {
+      const response = await adminFetch('/api/video/final-ranking', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: '{}',
@@ -199,435 +191,117 @@ export default function VideosPage() {
     return matchesSearch && matchesFilter
   })
 
-  const getCoverageColor = (coverage: number) => {
-    if (coverage >= 0.8) return 'text-green-600 bg-green-100'
-    if (coverage >= 0.6) return 'text-yellow-600 bg-yellow-100'
-    return 'text-red-600 bg-red-100'
-  }
+  if (loading) return <Spinner />
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-      </div>
-    )
-  }
+  const processed = submissions.filter(s => s.is_processed).length
+  const scored = submissions.filter(s => s.transcript)
+  const averageCoverage = scored.length
+    ? `${Math.round((scored.reduce((sum, s) => sum + (s.transcript?.topic_coverage || 0), 0) / scored.length) * 100)}%`
+    : '–'
+  const percent = (value: number) => Math.round((value || 0) * 100)
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Video Submissions</h1>
-          <p className="text-gray-600">Monitor and evaluate student video submissions</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={fetchRankings}
-            disabled={rankingLoading}
-            className="btn-secondary flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {rankingLoading ? (
-              <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-600 mr-2"></div>
-                Loading...
-              </>
-            ) : (
-              <>
-                <TrophyIcon className="h-5 w-5 mr-2" />
-                View Rankings
-              </>
-            )}
-          </button>
-          <button
-            onClick={handleProcessVideos}
-            disabled={processing}
-            className="btn-primary flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {processing ? (
-              <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                Processing...
-              </>
-            ) : (
-              <>
-                <PlayIcon className="h-5 w-5 mr-2" />
-                Process All Videos
-              </>
-            )}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Videos"
+        description="Coverage is how much of the topic a student's transcript addresses."
+        actions={
+          <>
+            <button onClick={fetchRankings} disabled={rankingLoading} className="btn-secondary">{rankingLoading ? 'Loading…' : 'View rankings'}</button>
+            <button onClick={handleProcessVideos} disabled={processing || submissions.length === processed} className="btn-primary">
+              {processing ? 'Processing…' : 'Process waiting videos'}
+            </button>
+          </>
+        }
+      />
+      <Figures items={[
+        { label: 'Submitted', value: submissions.length },
+        { label: 'Processed', value: processed },
+        { label: 'Waiting', value: submissions.length - processed },
+        { label: 'Average coverage', value: averageCoverage },
+      ]} />
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-center">
-            <VideoCameraIcon className="h-8 w-8 text-blue-600" />
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-600">Total Submissions</p>
-              <p className="text-2xl font-semibold text-gray-900">{submissions.length}</p>
-            </div>
-          </div>
-        </div>
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-center">
-            <PlayIcon className="h-8 w-8 text-green-600" />
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-600">Processed</p>
-              <p className="text-2xl font-semibold text-gray-900">
-                {submissions.filter(s => s.is_processed).length}
-              </p>
-            </div>
-          </div>
-        </div>
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-center">
-            <ClockIcon className="h-8 w-8 text-yellow-600" />
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-600">Pending</p>
-              <p className="text-2xl font-semibold text-gray-900">
-                {submissions.filter(s => !s.is_processed).length}
-              </p>
-            </div>
-          </div>
-        </div>
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-center">
-            <ChartBarIcon className="h-8 w-8 text-purple-600" />
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-600">Avg Coverage</p>
-              <p className="text-2xl font-semibold text-gray-900">
-                {submissions.filter(s => s.transcript).length > 0 ? 
-                  Math.round(submissions.filter(s => s.transcript).reduce((sum, s) => sum + (s.transcript?.topic_coverage || 0), 0) / submissions.filter(s => s.transcript).length * 100) : 0}%
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Filters and Search */}
-      <div className="bg-white rounded-lg shadow">
-        <div className="px-6 py-4 border-b border-gray-200">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
-            <div className="flex-1 max-w-lg">
-              <div className="relative">
-                <MagnifyingGlassIcon className="h-5 w-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Search students or topics..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 pr-4 py-2 w-full border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                />
-              </div>
-            </div>
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-2">
-                <FunnelIcon className="h-5 w-5 text-gray-400" />
-                <select
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value as any)}
-                  className="border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                >
-                  <option value="all">All Videos</option>
-                  <option value="processed">Processed</option>
-                  <option value="pending">Pending</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Submissions Table */}
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Student
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Topic
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Video
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Status
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Coverage
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Submitted
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {filteredSubmissions.map((submission) => (
-                <tr key={submission.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center">
-                      <div className="h-10 w-10 rounded-full bg-primary-100 flex items-center justify-center">
-                        <span className="text-primary-600 font-semibold">
-                          {submission.student_name.split(' ').map(n => n[0]).join('')}
-                        </span>
+      {submissions.length === 0 ? (
+        <EmptyState title="No videos yet">Videos students submit appear here.</EmptyState>
+      ) : (
+        <>
+          <Tabs active={filter} onChange={setFilter} tabs={[{ id: 'all', label: 'All' }, { id: 'processed', label: 'Processed' }, { id: 'pending', label: 'Waiting' }]} />
+          <SearchInput label="Search students or topics" value={searchTerm} onChange={setSearchTerm} />
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Student</th><th>Topic</th><th>Status</th><th>Coverage</th><th>Submitted</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <tbody>
+                {filteredSubmissions.map((submission) => (
+                  <tr key={submission.id}>
+                    <td><p className="font-bold">{submission.student_name}</p><p className="text-muted">{submission.student_email}</p></td>
+                    <td>{submission.topic}</td>
+                    <td><Badge tone={submission.is_processed ? 'pass' : 'wait'}>{submission.is_processed ? 'Processed' : 'Waiting'}</Badge></td>
+                    <td>{submission.transcript ? <Badge tone={scoreTone(percent(submission.transcript.topic_coverage))}>{percent(submission.transcript.topic_coverage)}%</Badge> : '–'}</td>
+                    <td className="num">{new Date(submission.submitted_at).toLocaleString()}</td>
+                    <td>
+                      <div className="flex justify-end gap-4">
+                        <a href={submission.video_url} target="_blank" rel="noopener noreferrer" className="link">Watch</a>
+                        {submission.transcript && (
+                          <button onClick={() => { setRankingOpen(false); setSelectedSubmission(submission) }} className="link">Transcript</button>
+                        )}
                       </div>
-                      <div className="ml-4">
-                        <div className="text-sm font-medium text-gray-900">
-                          {submission.student_name}
-                        </div>
-                        <div className="text-sm text-gray-500">
-                          {submission.student_email}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {submission.topic}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <a
-                      href={submission.video_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary-600 hover:text-primary-800 flex items-center"
-                    >
-                      <PlayIcon className="h-4 w-4 mr-1" />
-                      Watch Video
-                    </a>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                      submission.is_processed 
-                        ? 'bg-green-100 text-green-800' 
-                        : 'bg-yellow-100 text-yellow-800'
-                    }`}>
-                      {submission.is_processed ? 'Processed' : 'Pending'}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    {submission.transcript ? (
-                      <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getCoverageColor(submission.transcript.topic_coverage)}`}>
-                        {Math.round(submission.transcript.topic_coverage * 100)}%
-                      </span>
-                    ) : (
-                      <span className="text-gray-400">-</span>
-                    )}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {new Date(submission.submitted_at).toLocaleString()}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <button
-                      onClick={() => {
-                        if (submission.transcript) {
-                          setRankingOpen(false)
-                          setSelectedSubmission(submission)
-                        } else {
-                          toast.error(
-                            submission.is_processed
-                              ? 'Transcript not available for this submission'
-                              : 'Video has not been processed yet'
-                          )
-                        }
-                      }}
-                      className="text-primary-600 hover:text-primary-900"
-                      title="View transcript"
-                    >
-                      <EyeIcon className="h-4 w-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {filteredSubmissions.length === 0 && (
-          <div className="text-center py-12">
-            <VideoCameraIcon className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">No video submissions found</h3>
-            <p className="text-gray-600 mb-4">
-              {searchTerm || filter !== 'all' 
-                ? 'Try adjusting your search or filter criteria'
-                : 'No video submissions available yet'
-              }
-            </p>
+                    </td>
+                  </tr>
+                ))}
+                {filteredSubmissions.length === 0 && <tr><td colSpan={6} className="text-muted">No videos match.</td></tr>}
+              </tbody>
+            </table>
           </div>
-        )}
-      </div>
+        </>
+      )}
 
       {rankingOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-lg bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-              <div className="flex items-center">
-                <TrophyIcon className="h-6 w-6 text-yellow-500 mr-2" />
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-900">Final Video Rankings</h3>
-                  <p className="text-sm text-gray-500">
-                    {rankings?.total_submissions || 0} processed video submissions
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setRankingOpen(false)}
-                className="text-gray-400 hover:text-gray-600"
-                aria-label="Close rankings"
-              >
-                <XMarkIcon className="h-6 w-6" />
-              </button>
+        <Modal title="Video rankings" onClose={() => setRankingOpen(false)}>
+          {rankings && rankings.rankings.length > 0 ? (
+            <div className="table-wrap">
+              <table className="table !min-w-0">
+                <thead><tr><th>Rank</th><th>Student</th><th>Coverage</th></tr></thead>
+                <tbody>
+                  {rankings.rankings.map((ranking) => (
+                    <tr key={`${ranking.rank}-${ranking.student_email}`}>
+                      <td><span className={`bubble ${rankings.winners.some(w => w.student_email === ranking.student_email) ? '!bg-mark' : ''}`}>{ranking.rank}</span></td>
+                      <td><p className="font-bold">{ranking.student_name}</p><p className="text-muted">{ranking.student_email}</p></td>
+                      <td className="num">{percent(ranking.topic_coverage)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <div className="space-y-6 p-6">
-              {rankings && rankings.winners.length > 0 && (
-                <div>
-                  <h4 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
-                    Winners
-                  </h4>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {rankings.winners.map((winner) => (
-                      <div key={`${winner.rank}-${winner.student_email}`} className="rounded-lg border border-yellow-200 bg-yellow-50 p-4">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-semibold text-yellow-800">#{winner.rank}</span>
-                          <TrophyIcon className="h-5 w-5 text-yellow-600" />
-                        </div>
-                        <p className="mt-2 font-medium text-gray-900">{winner.student_name}</p>
-                        <p className="text-sm text-gray-600">{winner.student_email}</p>
-                        <p className="mt-2 text-sm font-semibold text-green-700">
-                          {Math.round((winner.topic_coverage || 0) * 100)}% topic coverage
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {rankings && rankings.rankings.length > 0 ? (
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Rank</th>
-                        <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Student</th>
-                        <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Topic Coverage</th>
-                        <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Submitted</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200 bg-white">
-                      {rankings.rankings.map((ranking) => (
-                        <tr key={`${ranking.rank}-${ranking.student_email}`}>
-                          <td className="px-4 py-3 text-sm font-medium text-gray-900">
-                            #{ranking.rank}
-                          </td>
-                          <td className="px-4 py-3 text-sm">
-                            <div className="font-medium text-gray-900">{ranking.student_name}</div>
-                            <div className="text-gray-500">{ranking.student_email}</div>
-                          </td>
-                          <td className="px-4 py-3 text-sm text-gray-900">
-                            {Math.round((ranking.topic_coverage || 0) * 100)}%
-                          </td>
-                          <td className="px-4 py-3 text-sm text-gray-500">
-                            {ranking.submitted_at
-                              ? new Date(ranking.submitted_at).toLocaleString()
-                              : '-'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="py-8 text-center">
-                  <TrophyIcon className="mx-auto mb-3 h-12 w-12 text-gray-300" />
-                  <h4 className="text-base font-medium text-gray-900">No ranked videos yet</h4>
-                  <p className="mt-1 text-sm text-gray-600">
-                    Process video submissions to generate transcripts and rankings.
-                  </p>
-                </div>
-              )}
-
-              <div className="flex justify-end border-t border-gray-200 pt-4">
-                <button
-                  onClick={handleFinalRanking}
-                  disabled={finalizingRanking}
-                  className="btn-primary flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {finalizingRanking ? (
-                    <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                      Running Final Ranking...
-                    </>
-                  ) : (
-                    'Run Final Ranking & Notify Winners'
-                  )}
-                </button>
-              </div>
-            </div>
+          ) : (
+            <p className="text-muted">Nothing to rank yet. Process videos first.</p>
+          )}
+          <div className="flex justify-end">
+            <button onClick={handleFinalRanking} disabled={finalizingRanking} className="btn-primary">
+              {finalizingRanking ? 'Ranking…' : 'Run final ranking and email winners'}
+            </button>
           </div>
-        </div>
+        </Modal>
       )}
 
       {selectedSubmission?.transcript && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">Video Transcript</h3>
-                <p className="text-sm text-gray-500">
-                  {selectedSubmission.student_name} — {selectedSubmission.topic}
-                </p>
-              </div>
-              <button
-                onClick={() => setSelectedSubmission(null)}
-                className="text-gray-400 hover:text-gray-600"
-                aria-label="Close transcript"
-              >
-                <XMarkIcon className="h-6 w-6" />
-              </button>
-            </div>
-            <div className="space-y-4 p-6">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div className="rounded-lg bg-gray-50 p-4">
-                  <p className="text-xs font-medium uppercase text-gray-500">Words</p>
-                  <p className="text-xl font-semibold text-gray-900">
-                    {selectedSubmission.transcript.word_count}
-                  </p>
+        <Modal title={`${selectedSubmission.student_name}: ${selectedSubmission.topic}`} onClose={() => setSelectedSubmission(null)}>
+          <Figures items={[
+            { label: 'Words', value: selectedSubmission.transcript.word_count },
+            { label: 'Seconds', value: selectedSubmission.transcript.duration },
+            { label: 'Coverage', value: `${percent(selectedSubmission.transcript.topic_coverage)}%` },
+          ]} />
+          <p className="whitespace-pre-wrap">{selectedSubmission.transcript.transcript || 'This video has no transcript text.'}</p>
+          {selectedSubmission.transcript.evaluation && (
+            <dl className="space-y-3 border-t border-line pt-4">
+              {Object.entries(selectedSubmission.transcript.evaluation).map(([key, value]) => (
+                <div key={key}>
+                  <dt className="font-bold capitalize">{key.replace(/_/g, ' ')}</dt>
+                  <dd className="text-muted">{Array.isArray(value) ? value.join(', ') || 'None' : String(value)}</dd>
                 </div>
-                <div className="rounded-lg bg-gray-50 p-4">
-                  <p className="text-xs font-medium uppercase text-gray-500">Duration</p>
-                  <p className="text-xl font-semibold text-gray-900">
-                    {selectedSubmission.transcript.duration}s
-                  </p>
-                </div>
-                <div className="rounded-lg bg-gray-50 p-4">
-                  <p className="text-xs font-medium uppercase text-gray-500">Topic Coverage</p>
-                  <p className="text-xl font-semibold text-gray-900">
-                    {Math.round(selectedSubmission.transcript.topic_coverage * 100)}%
-                  </p>
-                </div>
-              </div>
-              <div>
-                <h4 className="mb-2 text-sm font-semibold text-gray-900">Transcript</h4>
-                <p className="whitespace-pre-wrap rounded-lg bg-gray-50 p-4 text-sm text-gray-700">
-                  {selectedSubmission.transcript.transcript || 'No transcript text available.'}
-                </p>
-              </div>
-              {selectedSubmission.transcript.evaluation && (
-                <div>
-                  <h4 className="mb-2 text-sm font-semibold text-gray-900">Evaluation</h4>
-                  <pre className="overflow-auto rounded-lg bg-gray-50 p-4 text-xs text-gray-700">
-                    {JSON.stringify(selectedSubmission.transcript.evaluation, null, 2)}
-                  </pre>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+              ))}
+            </dl>
+          )}
+        </Modal>
       )}
     </div>
   )

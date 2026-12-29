@@ -1,14 +1,11 @@
 'use client'
 
+import { PageHeader } from '@/components/ui'
+import { adminFetch } from '@/lib/admin-fetch'
 import { useState, useCallback } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { useRouter } from 'next/navigation'
-import { 
-  CloudArrowUpIcon, 
-  DocumentIcon, 
-  CheckCircleIcon,
-  ExclamationTriangleIcon
-} from '@heroicons/react/24/outline'
+
 import toast from 'react-hot-toast'
 
 interface UploadedStudent {
@@ -50,7 +47,7 @@ export default function UploadStudentsPage() {
       const formData = new FormData()
       formData.append('file', file)
 
-      const response = await fetch('/api/admin/upload-students', {
+      const response = await adminFetch('/api/admin/upload-students', {
         method: 'POST',
         body: formData
       })
@@ -86,146 +83,47 @@ export default function UploadStudentsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Upload Students</h1>
-          <p className="text-gray-600">Import student list from Excel file</p>
-        </div>
-        <a
-          href="/student-template.xlsx"
-          download
-          className="btn-secondary"
+    <div className="max-w-3xl space-y-6">
+      <PageHeader back={{ href: '/admin/students', label: 'students' }} title="Upload students" />
+
+      <div className="panel space-y-4 p-6">
+        <div
+          {...getRootProps()}
+          className={`cursor-pointer rounded-md border-2 border-dashed p-10 text-center ${isDragActive ? 'border-primary-600 bg-primary-50' : 'border-line hover:border-ink'}`}
         >
-          Download Template
-        </a>
-      </div>
-
-      {/* Upload Area */}
-      <div className="bg-white rounded-lg shadow">
-        <div className="px-6 py-4 border-b border-gray-200">
-          <h2 className="text-lg font-semibold text-gray-900">Upload Excel File</h2>
-          <p className="text-sm text-gray-600">
-            Upload an Excel file with student information. Required columns: name, email
-          </p>
+          <input {...getInputProps()} />
+          <p className="text-lg font-bold">{file ? file.name : 'Drop an Excel file here'}</p>
+          <p className="hint">{file ? `${(file.size / 1024).toFixed(1)} KB. Click to choose another.` : 'or click to choose one (.xlsx or .xls)'}</p>
         </div>
-        
-        <div className="p-6">
-          <div
-            {...getRootProps()}
-            className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
-              isDragActive
-                ? 'border-primary-500 bg-primary-50'
-                : 'border-gray-300 hover:border-gray-400'
-            }`}
-          >
-            <input {...getInputProps()} />
-            <CloudArrowUpIcon className="mx-auto h-12 w-12 text-gray-400" />
-            <div className="mt-4">
-              <p className="text-lg font-medium text-gray-900">
-                {file ? file.name : 'Drag and drop your Excel file here'}
-              </p>
-              <p className="text-gray-600">
-                or click to browse files
-              </p>
-            </div>
-            <div className="mt-2">
-              <p className="text-sm text-gray-500">
-                Supports .xlsx and .xls files
-              </p>
-            </div>
-          </div>
-
-          {file && (
-            <div className="mt-6">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <DocumentIcon className="h-8 w-8 text-blue-600 mr-3" />
-                  <div>
-                    <p className="font-medium text-gray-900">{file.name}</p>
-                    <p className="text-sm text-gray-600">
-                      {(file.size / 1024).toFixed(1)} KB
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setFile(null)}
-                  className="text-red-600 hover:text-red-800"
-                >
-                  Remove
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
         {file && (
-          <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
-            <button
-              onClick={handleUpload}
-              disabled={uploading}
-              className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {uploading ? (
-                <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                  Uploading...
-                </>
-              ) : (
-                'Upload Students'
-              )}
-            </button>
+          <div className="flex justify-end gap-2">
+            <button onClick={() => setFile(null)} className="btn-secondary">Remove file</button>
+            <button onClick={handleUpload} disabled={uploading} className="btn-primary">{uploading ? 'Uploading…' : 'Upload students'}</button>
           </div>
         )}
       </div>
 
-      {/* Upload Results */}
-      {uploadedStudents.length > 0 && (
-        <div className="bg-white rounded-lg shadow">
-          <div className="px-6 py-4 border-b border-gray-200">
-            <div className="flex items-center">
-              <CheckCircleIcon className="h-6 w-6 text-green-600 mr-2" />
-              <h2 className="text-lg font-semibold text-gray-900">Upload Successful</h2>
-            </div>
-            <p className="text-sm text-gray-600">
-              {uploadedStudents.length} students have been imported successfully
-            </p>
-          </div>
-          <div className="p-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {uploadedStudents.map((student) => (
-                <div key={student.id} className="border border-gray-200 rounded-lg p-4">
-                  <h3 className="font-medium text-gray-900">{student.name}</h3>
-                  <p className="text-sm text-gray-600">{student.email}</p>
-                  {student.extra_info && (
-                    <p className="text-sm text-gray-500">{student.extra_info}</p>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+      <section>
+        <h2 className="mb-3">What the file needs</h2>
+        <div className="table-wrap">
+          <table className="table !min-w-0">
+            <thead><tr><th>Column heading</th><th>Needed</th><th>Holds</th></tr></thead>
+            <tbody>
+              <tr><td className="font-bold">name</td><td>Yes</td><td>Full name</td></tr>
+              <tr><td className="font-bold">email</td><td>Yes</td><td>Where quiz links are sent</td></tr>
+              <tr><td className="font-bold">student_id</td><td>No</td><td>Registration number</td></tr>
+              <tr><td className="font-bold">data</td><td>No</td><td>Any note, such as section</td></tr>
+            </tbody>
+          </table>
         </div>
-      )}
+        <p className="hint">Put the headings in the first row. Students whose email is already listed are skipped.</p>
+      </section>
 
-      {/* Instructions */}
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
-        <div className="flex">
-          <ExclamationTriangleIcon className="h-6 w-6 text-blue-600 mr-3 flex-shrink-0" />
-          <div>
-            <h3 className="text-lg font-medium text-blue-900">Excel File Requirements</h3>
-            <div className="mt-2 text-sm text-blue-800">
-              <ul className="list-disc list-inside space-y-1">
-                <li>File must be in .xlsx or .xls format</li>
-                <li>Required columns: <strong>name</strong>, <strong>email</strong></li>
-                <li>Optional columns: <strong>student_id</strong>, <strong>data</strong>, <strong>extra_info</strong></li>
-                <li>First row should contain column headers</li>
-                <li>Maximum 1000 students per upload</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </div>
+      {uploadedStudents.length > 0 && (
+        <p role="status" className="rounded-md bg-pass-soft p-4 font-bold text-pass">
+          Added {uploadedStudents.length} students. Opening the student list…
+        </p>
+      )}
     </div>
   )
 }

@@ -1,15 +1,11 @@
 'use client'
 
+import Link from 'next/link'
+import { Figures, Sheet, Spinner } from '@/components/ui'
 import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Countdown from 'react-countdown'
-import { 
-  ClockIcon,
-  CheckCircleIcon,
-  XCircleIcon,
-  ArrowRightIcon,
-  ArrowLeftIcon
-} from '@heroicons/react/24/outline'
+
 import toast from 'react-hot-toast'
 import { quizAPI } from '@/lib/api'
 
@@ -223,189 +219,107 @@ export default function QuizPage() {
     handleQuestionAnswered(answer)
   }
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-      </div>
-    )
-  }
+  if (loading) return <div className="min-h-screen"><Spinner label="Opening your quiz" /></div>
 
   if (!quiz || !questions.length) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <XCircleIcon className="h-12 w-12 text-red-500 mx-auto mb-4" />
-          <h1 className="text-xl font-semibold text-gray-900 mb-2">Quiz Not Found</h1>
-          <p className="text-gray-600">This quiz may have expired or the link is invalid.</p>
-        </div>
-      </div>
+      <Sheet title="This link can't open a quiz" description="It may already have been used, or part of it is missing. Ask your professor for a new link.">
+        <Link href="/" className="btn-secondary w-full">Go to the home page</Link>
+      </Sheet>
     )
   }
 
   if (!quizStarted) {
+    const total = quiz.total_questions * quiz.time_per_question
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="max-w-md w-full bg-white rounded-lg shadow-md p-6">
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">{quiz.title}</h1>
-            <p className="text-gray-600 mb-4">{quiz.description}</p>
-            
-            <div className="bg-gray-50 rounded-lg p-4 mb-6">
-              <h3 className="font-semibold text-gray-900 mb-2">Quiz Details</h3>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Topic:</span>
-                  <span className="font-medium">{quiz.topic}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Questions:</span>
-                  <span className="font-medium">{quiz.total_questions}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Time per Question:</span>
-                  <span className="font-medium">{quiz.time_per_question}s</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Total Time:</span>
-                  <span className="font-medium">
-                    {Math.floor((quiz.total_questions * quiz.time_per_question) / 60)}m {quiz.total_questions * quiz.time_per_question % 60}s
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={startQuiz}
-              className="btn-primary w-full"
-            >
-              Start Quiz
-            </button>
-          </div>
-        </div>
-      </div>
+      <Sheet title={quiz.title} description={quiz.description}>
+        <Figures items={[
+          { label: 'Questions', value: quiz.total_questions },
+          { label: 'Seconds each', value: quiz.time_per_question },
+          { label: 'At most', value: `${Math.ceil(total / 60)} min` },
+        ]} />
+        <ul className="mt-5 list-disc space-y-2 pl-5">
+          <li>Each question has its own timer.</li>
+          <li>If time runs out with nothing chosen, the first option is submitted.</li>
+          <li>Keep this tab open until you have submitted.</li>
+        </ul>
+        <button onClick={startQuiz} className="btn-primary mt-6 w-full">Start quiz</button>
+      </Sheet>
     )
   }
 
   if (quizCompleted) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="max-w-md w-full bg-white rounded-lg shadow-md p-6 text-center">
-          <CheckCircleIcon className="h-12 w-12 text-green-500 mx-auto mb-4" />
-          <h1 className="text-2xl font-bold text-gray-900 mb-4">Quiz Completed!</h1>
-          <p className="text-gray-600 mb-6">
-            You have answered all {questions.length} questions.
-          </p>
-          <button
-            onClick={submitQuiz}
-            disabled={submitting}
-            className="btn-primary w-full disabled:opacity-50"
-          >
-            {submitting ? 'Submitting...' : 'Submit Quiz'}
-          </button>
-        </div>
-      </div>
+      <Sheet title="Submit your answers" description={`You answered ${answers.length} of ${questions.length} questions. They are not sent until you submit.`}>
+        <button onClick={submitQuiz} disabled={submitting} className="btn-primary w-full">
+          {submitting ? 'Submitting…' : 'Submit answers'}
+        </button>
+      </Sheet>
     )
   }
 
   const currentQuestion = questions[currentQuestionIndex]
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white shadow-sm border-b border-gray-200">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-xl font-semibold text-gray-900">{quiz.title}</h1>
-              <p className="text-sm text-gray-600">Question {currentQuestionIndex + 1} of {questions.length}</p>
-            </div>
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center text-sm text-gray-600">
-                <ClockIcon className="h-4 w-4 mr-1" />
-                <Countdown
-                  key={currentQuestionIndex}
-                  date={questionDeadline}
-                  onComplete={handleTimeUp}
-                  renderer={({ seconds }) => (
-                    <span className="font-mono">{seconds}s</span>
-                  )}
-                />
-              </div>
-            </div>
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-10 border-b-2 border-ink bg-white">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3">
+          <div className="min-w-0">
+            <p className="truncate font-display font-bold">{quiz.title}</p>
+            <p className="text-sm text-muted">Question {currentQuestionIndex + 1} of {questions.length}</p>
           </div>
+          <Countdown
+            key={currentQuestionIndex}
+            date={questionDeadline}
+            onComplete={handleTimeUp}
+            renderer={({ total }) => {
+              const left = Math.ceil(total / 1000)
+              return (
+                <span role="timer" aria-label={`${left} seconds left`} className={`num shrink-0 rounded-md px-3 py-1 font-display text-2xl font-bold ${left <= 10 ? 'bg-fail text-white' : 'bg-mark text-ink'}`}>
+                  {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
+                </span>
+              )
+            }}
+          />
         </div>
-      </div>
+      </header>
 
-      {/* Progress Bar */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="w-full bg-gray-200 rounded-full h-2">
-            <div
-              className="bg-primary-600 h-2 rounded-full transition-all duration-300"
-              style={{ width: `${((currentQuestionIndex + 1) / questions.length) * 100}%` }}
-            />
+      <main className="mx-auto max-w-3xl px-4 py-8">
+        <ol aria-label="Progress" className="mb-6 flex flex-wrap gap-2">
+          {questions.map((question, i) => {
+            const done = answers.some(a => a.question_id === question.id)
+            return (
+              <li key={question.id} aria-current={i === currentQuestionIndex ? 'step' : undefined} className={`bubble ${done ? 'bubble-filled' : ''} ${i === currentQuestionIndex ? 'ring-4 ring-mark' : ''}`}>
+                {i + 1}
+              </li>
+            )
+          })}
+        </ol>
+
+        <fieldset className="panel p-6">
+          <legend className="sr-only">Question {currentQuestionIndex + 1}</legend>
+          <h1 className="text-2xl">{currentQuestion.question_text}</h1>
+          <div className="mt-6 space-y-3">
+            {currentQuestion.options.map((option, index) => {
+              const selected = selectedAnswer === option
+              return (
+                <label key={index} className={`flex cursor-pointer items-center gap-4 rounded-md border-2 p-4 focus-within:ring-2 focus-within:ring-primary-400 ${selected ? 'border-ink bg-mark/30' : 'border-line hover:border-ink'}`}>
+                  <input type="radio" name="answer" value={option} checked={selected} onChange={(e) => handleAnswerSelect(e.target.value)} className="sr-only" />
+                  <span className={`bubble ${selected ? 'bubble-filled' : ''}`}>{String.fromCharCode(65 + index)}</span>
+                  <span className="text-lg">{option}</span>
+                </label>
+              )
+            })}
           </div>
-        </div>
-      </div>
+        </fieldset>
 
-      {/* Question */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="bg-white rounded-lg shadow-md p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-6">
-            {currentQuestion.question_text}
-          </h2>
-
-          <div className="space-y-3">
-            {currentQuestion.options.map((option, index) => (
-              <label
-                key={index}
-                className={`flex items-center p-4 border rounded-lg cursor-pointer transition-colors ${
-                  selectedAnswer === option
-                    ? 'border-primary-500 bg-primary-50'
-                    : 'border-gray-300 hover:border-gray-400'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="answer"
-                  value={option}
-                  checked={selectedAnswer === option}
-                  onChange={(e) => handleAnswerSelect(e.target.value)}
-                  className="sr-only"
-                />
-                <div className={`w-4 h-4 rounded-full border-2 mr-3 ${
-                  selectedAnswer === option
-                    ? 'border-primary-500 bg-primary-500'
-                    : 'border-gray-300'
-                }`} />
-                <span className="text-gray-900">{option}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-
-        {/* Navigation */}
-        <div className="flex justify-between mt-6">
-          <button
-            onClick={handlePreviousQuestion}
-            disabled={currentQuestionIndex === 0}
-            className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
-          >
-            <ArrowLeftIcon className="h-4 w-4 mr-2" />
-            Previous
-          </button>
-
-          <button
-            onClick={handleNextQuestion}
-            disabled={!selectedAnswer}
-            className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
-          >
-            {currentQuestionIndex === questions.length - 1 ? 'Finish' : 'Next'}
-            <ArrowRightIcon className="h-4 w-4 ml-2" />
+        <div className="mt-6 flex justify-between gap-3">
+          <button onClick={handlePreviousQuestion} disabled={currentQuestionIndex === 0} className="btn-secondary">Previous</button>
+          <button onClick={handleNextQuestion} disabled={!selectedAnswer} className="btn-primary">
+            {currentQuestionIndex === questions.length - 1 ? 'Finish' : 'Next question'}
           </button>
         </div>
-      </div>
+      </main>
     </div>
   )
 }

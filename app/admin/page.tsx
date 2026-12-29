@@ -1,5 +1,7 @@
 'use client'
 
+import { Figures, PageHeader, Spinner } from '@/components/ui'
+import { adminFetch } from '@/lib/admin-fetch'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { adminAPI, authAPI } from '@/lib/api'
@@ -55,7 +57,7 @@ export default function AdminDashboard() {
       const quizzes = quizzesResponse.data || []
       
       // Fetch video submissions
-      const videosResponse = await fetch('/api/video/submissions')
+      const videosResponse = await adminFetch('/api/video/submissions')
       const videos = videosResponse.ok ? await videosResponse.json() : []
       const videoList = Array.isArray(videos) ? videos : []
       
@@ -124,191 +126,60 @@ export default function AdminDashboard() {
     fetchDashboardData()
   }, [])
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-      </div>
-    )
-  }
+  if (loading) return <Spinner />
+
+  // What needs the professor next, most useful first.
+  const todo = [
+    stats.totalStudents === 0 && { text: 'Add your students', detail: 'Upload a spreadsheet with names and emails.', href: '/admin/upload', action: 'Upload students' },
+    stats.totalQuizzes === 0 && { text: 'Create your first quiz', detail: 'Give a topic and the questions are written for you.', href: '/admin/create-quiz', action: 'Create quiz' },
+    stats.pendingVideos > 0 && { text: `${stats.pendingVideos} video${stats.pendingVideos === 1 ? '' : 's'} waiting to be processed`, detail: 'Processing scores each transcript against its topic.', href: '/admin/videos', action: 'Review videos' },
+  ].filter(Boolean) as { text: string; detail: string; href: string; action: string }[]
 
   return (
-    <div className="space-y-8 animate-fadeInUp">
-      {/* Header */}
-      <div className="text-center">
-        <h1 className="text-4xl font-bold text-gradient mb-4">
-          Welcome back, {admin?.name || 'Admin'}!
-        </h1>
-        <p className="text-xl text-gray-600">Overview of your quiz system and student activity</p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title={admin?.name ? `Hello, ${admin.name}` : 'Overview'}
+        actions={<Link href="/admin/create-quiz" className="btn-primary">Create quiz</Link>}
+      />
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        <div className="card hover-lift group">
-          <div className="card-body">
-            <div className="flex items-center justify-between mb-4">
-              <div className="p-4 bg-gray-100 rounded-xl group-hover:bg-gray-200 transition-colors">
-                <span className="text-2xl icon-mono icon-primary">👨‍🎓</span>
-              </div>
-            </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">Total Students</h3>
-            <p className="text-4xl font-bold text-gradient">{stats.totalStudents}</p>
-          </div>
-        </div>
-        <div className="card hover-lift group">
-          <div className="card-body">
-            <div className="flex items-center justify-between mb-4">
-              <div className="p-4 bg-gray-100 rounded-xl group-hover:bg-gray-200 transition-colors">
-                <span className="text-2xl icon-mono icon-success">🧠</span>
-              </div>
-            </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">Active Quizzes</h3>
-            <p className="text-4xl font-bold text-gradient">{stats.activeQuizzes}</p>
-          </div>
-        </div>
-        <div className="card hover-lift group">
-          <div className="card-body">
-            <div className="flex items-center justify-between mb-4">
-              <div className="p-4 bg-gray-100 rounded-xl group-hover:bg-purple-50 transition-colors">
-                <span className="text-2xl icon-mono icon-primary">📈</span>
-              </div>
-            </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">Inactive Quizzes</h3>
-            <p className="text-4xl font-bold text-gradient">{stats.inactiveQuizzes}</p>
-          </div>
-        </div>
-        <div className="card hover-lift group">
-          <div className="card-body">
-            <div className="flex items-center justify-between mb-4">
-              <div className="p-4 bg-gray-100 rounded-xl group-hover:bg-orange-50 transition-colors">
-                <span className="text-2xl icon-mono icon-warning">🎬</span>
-              </div>
-            </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">Pending Videos</h3>
-            <p className="text-4xl font-bold text-gradient">{stats.pendingVideos}</p>
-          </div>
-        </div>
-        <div className="card hover-lift group">
-          <div className="card-body">
-            <div className="flex items-center justify-between mb-4">
-              <div className="p-4 bg-gray-100 rounded-xl group-hover:bg-green-50 transition-colors">
-                <span className="text-2xl icon-mono icon-success">✨</span>
-              </div>
-            </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">Processed Videos</h3>
-            <p className="text-4xl font-bold text-gradient">{stats.processedVideos}</p>
-          </div>
-        </div>
-        <div className="card hover-lift group">
-          <div className="card-body">
-            <div className="flex items-center justify-between mb-4">
-              <div className="p-4 bg-gray-100 rounded-xl group-hover:bg-gray-50 transition-colors">
-                <span className="text-2xl icon-mono">📚</span>
-              </div>
-            </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">Total Quizzes</h3>
-            <p className="text-4xl font-bold text-gradient">{stats.totalQuizzes}</p>
-          </div>
-        </div>
-      </div>
+      <Figures items={[
+        { label: 'Students', value: stats.totalStudents },
+        { label: 'Active quizzes', value: stats.activeQuizzes },
+        { label: 'Inactive quizzes', value: stats.inactiveQuizzes },
+        { label: 'Videos waiting', value: stats.pendingVideos },
+        { label: 'Videos processed', value: stats.processedVideos },
+      ]} />
 
-      {/* Quick Actions */}
-      <div className="bg-white rounded-lg shadow">
-        <div className="px-6 py-4 border-b border-gray-200">
-          <h2 className="text-lg font-semibold text-gray-900">Quick Actions</h2>
-        </div>
-        <div className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Link
-              href="/admin/upload"
-              className="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors hover:scale-105 transform group"
-            >
-              <div className="h-10 w-10 bg-gray-100 rounded-lg flex items-center justify-center mr-3 group-hover:bg-gray-200 transition-colors">
-                <span className="text-xl icon-mono icon-primary">📤</span>
+      <div className="grid gap-8 lg:grid-cols-2">
+        <section>
+          <h2 className="mb-3">To do</h2>
+          <div className="panel divide-y divide-line">
+            {todo.length === 0 && <p className="p-5 text-muted">Nothing is waiting for you.</p>}
+            {todo.map((item) => (
+              <div key={item.text} className="flex flex-wrap items-center gap-3 p-5">
+                <div className="min-w-48 flex-1">
+                  <p className="font-bold">{item.text}</p>
+                  <p className="text-sm text-muted">{item.detail}</p>
+                </div>
+                <Link href={item.href} className="btn-secondary">{item.action}</Link>
               </div>
-              <div>
-                <h3 className="font-medium text-gray-900">Upload Students</h3>
-                <p className="text-sm text-gray-600">Import student list from Excel</p>
-              </div>
-            </Link>
-            
-            <Link
-              href="/admin/create-quiz"
-              className="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors hover:scale-105 transform group"
-            >
-              <div className="h-10 w-10 bg-gray-100 rounded-lg flex items-center justify-center mr-3 group-hover:bg-gray-200 transition-colors">
-                <span className="text-xl icon-mono icon-success">🧠</span>
-              </div>
-              <div>
-                <h3 className="font-medium text-gray-900">Create Quiz</h3>
-                <p className="text-sm text-gray-600">Generate AI-powered questions</p>
-              </div>
-            </Link>
-            
-            <Link
-              href="/admin/invitations"
-              className="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors hover:scale-105 transform group"
-            >
-              <div className="h-10 w-10 bg-gray-100 rounded-lg flex items-center justify-center mr-3 group-hover:bg-gray-200 transition-colors">
-                <span className="text-xl icon-mono icon-primary">📨</span>
-              </div>
-              <div>
-                <h3 className="font-medium text-gray-900">Send Invitations</h3>
-                <p className="text-sm text-gray-600">Email quiz links to students</p>
-              </div>
-            </Link>
-            
-            <Link
-              href="/admin/videos"
-              className="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors hover:scale-105 transform group"
-            >
-              <div className="h-10 w-10 bg-gray-100 rounded-lg flex items-center justify-center mr-3 group-hover:bg-gray-200 transition-colors">
-                <span className="text-xl icon-mono icon-warning">🎬</span>
-              </div>
-              <div>
-                <h3 className="font-medium text-gray-900">Process Videos</h3>
-                <p className="text-sm text-gray-600">Evaluate student submissions</p>
-              </div>
-            </Link>
+            ))}
           </div>
-        </div>
-      </div>
+        </section>
 
-      {/* Recent Activity */}
-      <div className="bg-white rounded-lg shadow">
-        <div className="px-6 py-4 border-b border-gray-200">
-          <h2 className="text-lg font-semibold text-gray-900">Recent Activity</h2>
-        </div>
-        <div className="divide-y divide-gray-200">
-          {recentActivity.length === 0 ? (
-            <div className="px-6 py-8 text-center text-sm text-gray-500">
-              No recent activity yet
-            </div>
-          ) : recentActivity.map((activity) => (
-            <div key={activity.id} className="px-6 py-4 flex items-center">
-              <div className="flex-shrink-0">
-                <div className={`w-2 h-2 rounded-full ${
-                  activity.status === 'success' ? 'bg-green-400' :
-                  activity.status === 'pending' ? 'bg-yellow-400' : 'bg-red-400'
-                }`} />
-              </div>
-              <div className="ml-4 flex-1">
-                <p className="text-sm font-medium text-gray-900">{activity.title}</p>
-                <p className="text-sm text-gray-500">{activity.timestamp}</p>
-              </div>
-              <div className="flex-shrink-0">
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                  activity.status === 'success' ? 'bg-green-100 text-green-800' :
-                  activity.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'
-                }`}>
-                  {activity.status}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
+        <section>
+          <h2 className="mb-3">Recent activity</h2>
+          <ul className="panel divide-y divide-line">
+            {recentActivity.length === 0 && <li className="p-5 text-muted">Quizzes, uploads and videos will show here.</li>}
+            {recentActivity.map((activity) => (
+              <li key={activity.id} className="flex items-baseline justify-between gap-4 p-5">
+                <span className="font-bold">{activity.title}</span>
+                <span className="num shrink-0 text-sm text-muted">{activity.timestamp}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     </div>
   )
 }
-
